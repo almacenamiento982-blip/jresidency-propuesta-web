@@ -1,5 +1,5 @@
 /* Juventus Residency · propuesta de web · línea: negro, blanco y rojo #FF2850; Juventus Fans + Inter */
-@font-face{font-family:"Juventus Fans";src:url(fonts/JuventusFans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Juventus Fans";src:url(fonts/JuventusFans-Bold.woff2) format("woff2");font-weight:700;font-display:block}
 @font-face{font-family:Inter;src:url(fonts/Inter-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:Inter;src:url(fonts/Inter-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:Inter;src:url(fonts/Inter-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
