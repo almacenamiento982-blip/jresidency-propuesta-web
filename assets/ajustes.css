@@ -108,3 +108,9 @@ footer h4{color:#b4b4b4}
   .contacto a.big{padding:9px 0}
 }
 .claro .tabla td[data-l]::before{color:var(--gris)}
+/* Apply: título y formulario primero; la foto de equipo acompaña sin distraer */
+.apl{display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"t form" "f form";gap:26px clamp(24px,4vw,64px);align-items:start}
+.apl-t{grid-area:t}.apl-f{grid-area:f;aspect-ratio:4/5;margin:0}.apl-form{grid-area:form;position:sticky;top:calc(var(--h) + 16px)}
+.apl-f figcaption{position:absolute;left:0;right:0;bottom:0;padding:90px 22px 22px;background:linear-gradient(transparent,rgba(0,0,0,.93));font-size:16px;color:#f2f2f2}
+.apl-f figcaption b{display:block;font-family:"Juventus Fans",sans-serif;font-size:clamp(28px,3.4vw,44px);line-height:1;text-transform:uppercase;margin-bottom:8px;color:#fff}
+@media (max-width:900px){.apl{grid-template-columns:1fr;grid-template-areas:"t" "form" "f"}.apl-form{position:static}.apl-f{aspect-ratio:4/5}}
