@@ -45,19 +45,29 @@
   if (f) {
     var pasos = f.querySelectorAll('fieldset'), barras = f.querySelectorAll('.barra i'), i = 0, err = f.querySelector('.err');
     var atras = f.querySelector('[data-atras]'), sig = f.querySelector('[data-sig]');
+    // el programa elegido se muestra arriba del paso 2, con opción de cambiarlo
+    var eleg = d.createElement('p'); eleg.className = 'elegido'; if (pasos[1]) pasos[1].insertBefore(eleg, pasos[1].querySelector('legend').nextSibling);
+    function marcarEleg() { var c = f.querySelector('input[name=program]:checked'); eleg.innerHTML = c ? '<span>' + f.dataset.prog + ':</span> <b>' + c.parentNode.querySelector('b').textContent + '</b> <button type="button" class="cambiar">' + f.dataset.cambiar + '</button>' : ''; }
+    eleg.addEventListener('click', function (e) { if (e.target.classList.contains('cambiar')) { i = 0; ver(); } });
+    // si llega desde un botón que ya trae el programa (?program=camp), arranca directo en el paso 2
     var pre = new URLSearchParams(location.search).get('program');
-    if (pre) { var r = f.querySelector('input[name=program][value="' + pre + '"]'); if (r) r.checked = true; }
+    if (pre) { var r = f.querySelector('input[name=program][value="' + pre + '"]'); if (r) { r.checked = true; i = 1; } }
+    // al tocar un programa, pasa solo al paso siguiente
+    f.querySelectorAll('input[name=program]').forEach(function (r) { r.addEventListener('change', function () { if (i === 0) setTimeout(function () { i = 1; ver(); subir(); }, 260); }); });
+    // lleva el formulario justo debajo de la cabecera fija
+    function subir() { var y = f.getBoundingClientRect().top + window.scrollY - (top ? top.offsetHeight : 0) - 8; window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); }
     function ver() {
       pasos.forEach(function (p, k) { p.classList.toggle('act', k === i); });
       barras.forEach(function (b, k) { b.classList.toggle('ok', k <= i); });
       atras.style.visibility = i ? 'visible' : 'hidden';
       sig.textContent = i === pasos.length - 1 ? sig.dataset.fin : sig.dataset.txt;
       err.textContent = '';
+      marcarEleg();
     }
     sig.addEventListener('click', function () {
       var malos = [].filter.call(pasos[i].querySelectorAll('[required]'), function (c) { return c.type === 'radio' ? !f.querySelector('input[name=' + c.name + ']:checked') : !c.value.trim() || (c.type === 'email' && !/^\S+@\S+\.\S+$/.test(c.value)); });
       if (malos.length) { err.textContent = f.dataset.err; malos[0].focus(); return; }
-      if (i < pasos.length - 1) { i++; ver(); f.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else f.classList.add('fin');
+      if (i < pasos.length - 1) { i++; ver(); subir(); } else f.classList.add('fin');
     });
     atras.addEventListener('click', function () { if (i) { i--; ver(); } });
     ver();
