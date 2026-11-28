@@ -238,9 +238,9 @@ footer a{text-decoration:none;color:#e4e4e4}footer a:hover{color:var(--red)}
 @media (max-width:1140px){.fija{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(12,12,12,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px var(--g) calc(10px + env(safe-area-inset-bottom));gap:10px;align-items:center;transform:translateY(110%);transition:transform .3s}.fija.ver{transform:none}.fija span{font-size:13px;line-height:1.25;color:#d9d9d9;flex:1}.fija b{display:block;color:#fff;font-size:14px}.fija .btn{padding:13px 18px;min-height:46px;font-size:13px}body{padding-bottom:0}footer{padding-bottom:96px}}
 
 /* aparición */
-.rv{opacity:0;transform:translateY(26px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
-.rv.in{opacity:1;transform:none}
+.js .rv{opacity:0;transform:translateY(26px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+.js .rv.in{opacity:1;transform:none}
 .rv.d1{transition-delay:.08s}.rv.d2{transition-delay:.16s}.rv.d3{transition-delay:.24s}
-@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.cinta div,.baja{animation:none}html{scroll-behavior:auto}}
+@media (prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}.cinta div,.baja{animation:none}html{scroll-behavior:auto}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 :focus-visible{outline:2px solid var(--red);outline-offset:3px}

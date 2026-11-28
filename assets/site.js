@@ -15,7 +15,7 @@
   // aparición al hacer scroll
   var rv = d.querySelectorAll('.rv');
   if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px 12% 0px', threshold: 0.01 });
     rv.forEach(function (e) { io.observe(e); });
   } else rv.forEach(function (e) { e.classList.add('in'); });
   // video del hero: se carga después de pintar la página; no arranca con ahorro de datos ni con "reducir movimiento"

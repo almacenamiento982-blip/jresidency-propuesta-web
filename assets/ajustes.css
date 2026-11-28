@@ -1,0 +1,110 @@
+/* Ajustes de contraste (WCAG AA) y de celular · se suman al final de site.css en build.py */
+:root{--rb:#E0153D}
+/* botones y etiquetas: texto blanco sobre un rojo un poco más profundo (4,8:1) */
+.btn{background:var(--rb);border-color:var(--rb)}
+.btn.lin{background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.75)}
+.claro .btn.lin{background:transparent}
+.prog .etq,.pre .cinta2,.fija .btn{background:var(--rb)}
+.tar.cta{background:var(--red2);border-color:var(--red2)}.tar.cta p{color:#fff}
+.tar.cta .btn.lin{background:transparent;border-color:#fff}
+/* rojo de texto sobre fondo claro: tono oscuro (6:1) */
+.claro .ojo,.claro .rojo,.claro .faq summary::after,.claro a.enl:hover{color:var(--red2)}
+.claro .enl{border-color:var(--red2)}
+.claro .paso::before{color:var(--red2)}
+.claro .lista li::before{border-color:var(--red2)}
+/* texto sobre foto o video: velo más oscuro y sombra */
+.hero .ojo{color:#fff;display:flex;align-items:center;gap:10px}
+.hero .ojo::before{content:"";width:26px;height:3px;background:var(--red);flex:none}
+.hero::after{background:linear-gradient(180deg,rgba(0,0,0,.66) 0%,rgba(0,0,0,.34) 26%,rgba(0,0,0,.62) 58%,rgba(0,0,0,.95) 100%),linear-gradient(90deg,rgba(0,0,0,.62),rgba(0,0,0,.12) 70%)}
+.hero h1,.hero .lead,.hero .ojo{text-shadow:0 2px 18px rgba(0,0,0,.75)}
+.hero .lead{color:#fff}
+.datos span{color:#e6e6e6}
+.prog::after{background:linear-gradient(180deg,rgba(0,0,0,.28) 0%,rgba(0,0,0,.8) 46%,rgba(0,0,0,.96) 100%)}
+.prog p{color:#f0f0f0}
+.banda img{opacity:.34}
+.banda::after{background:radial-gradient(ellipse at center,rgba(0,0,0,.5),rgba(0,0,0,.88))}
+.banda .lead{color:#fff}
+.tira figcaption{background:linear-gradient(transparent,rgba(0,0,0,.92));padding-top:56px}
+/* grises de texto un punto más claros sobre negro */
+:root{--mute:#b4b4b4}
+.tar p,.paso p,.per ul,.inc span,.faq p{color:#d4d4d4}
+.claro .tar p,.claro .paso p,.claro .faq p{color:#3a3a3a}
+footer h4{color:#b4b4b4}
+/* pista de deslizar en las galerías */
+.tira{scroll-padding-left:var(--g)}
+.desliza{display:none}
+/* ---------- celular ---------- */
+@media (max-width:1140px){
+  .idi a{padding:13px 12px;min-width:42px;text-align:center}
+  .logo img{height:34px}
+}
+@media (max-width:760px){
+  :root{--g:20px}
+  body{font-size:16.5px}
+  .sec{padding:60px 0}
+  h2{font-size:clamp(32px,9.4vw,44px)}
+  .hero{min-height:100svh}
+  .hero .c{padding-top:calc(var(--h) + 28px);padding-bottom:26px}
+  .hero:not(.int) h1{font-size:clamp(56px,17vw,76px)}
+  .hero.int{min-height:88svh}
+  .hero.int h1{font-size:clamp(40px,12.4vw,58px)}
+  .hero .lead{font-size:17px;margin-top:16px}
+  .hero::after{background:linear-gradient(180deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.42) 22%,rgba(0,0,0,.74) 52%,rgba(0,0,0,.97) 100%)}
+  .datos{margin-top:26px}.datos div{padding:14px 10px 4px 0}.datos b{font-size:30px}.datos span{font-size:12px;line-height:1.35;display:block;margin-top:4px}
+  .acc{gap:10px}.acc .btn{flex:1 1 100%}
+  .btn{min-height:54px;font-size:15px}
+  .cab{margin-bottom:26px}
+  .duo{padding:0 0 18% 10%}
+  .prog{min-height:460px;padding:22px 20px}
+  .prog h3{font-size:34px}
+  .tar{padding:22px 20px}
+  .tabla td:last-child{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .tabla .enl{display:inline-flex;align-items:center;min-height:46px;margin-right:6px!important}
+  .tabla .btn{flex:1}
+  .precios{gap:12px}.pre{padding:22px 20px}.pre .val{font-size:46px}
+  .inc .tar{padding:14px 16px}.inc img{width:60px;height:60px}
+  .dia div{padding:16px 14px}.dia b{font-size:20px}
+  .tira{gap:10px}.tira .foto.an{flex-basis:84vw}
+  .desliza{display:flex;align-items:center;gap:8px;font:700 12px/1 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#b4b4b4;padding:0 var(--g);margin:-6px 0 14px}
+  .desliza::after{content:"→";color:var(--red);font-size:18px}
+  .banda{padding:84px 0}.banda h2{font-size:clamp(40px,12vw,56px)}
+  .faq summary{font-size:17.5px;padding:20px 40px 20px 0}
+  .eq{grid-template-columns:1fr 1fr;gap:12px}.per div{padding:14px}.per h3{font-size:20px}.per ul{font-size:14.5px;padding-left:16px}.per b{font-size:12px}
+  .form{padding:22px 18px}.form legend{font-size:28px}.form .pie .btn{flex:1}
+  .opc label{padding:16px 14px}
+  footer{padding-top:44px}
+  footer ul{gap:2px}footer li a{display:inline-block;padding:9px 0}
+  .pieg{gap:28px}
+  .redes a{width:46px;height:46px}
+  .fin{flex-direction:column;gap:6px}.fin a{display:inline-block;padding:8px 0}
+  .fija{padding:10px 16px calc(10px + env(safe-area-inset-bottom))}.fija span{font-size:12.5px}
+  .contacto a.big{font-size:clamp(24px,7.4vw,34px);overflow-wrap:anywhere;padding:6px 0}
+  .legal h2{font-size:26px}
+  .mapa b{font-size:30px}
+}
+@media (max-width:380px){
+  .eq{grid-template-columns:1fr}
+  .logo img{height:30px}
+  .top .c{gap:10px}
+  .hero:not(.int) h1{font-size:52px}
+}
+/* celular acostado: que el hero no obligue a una pantalla entera */
+@media (max-height:500px) and (orientation:landscape){
+  .hero,.hero.int{min-height:0}.hero .c{padding-top:calc(var(--h) + 16px)}
+  .hero:not(.int) h1,.hero.int h1{font-size:44px}.datos{display:none}
+}
+/* segunda pasada de la auditoría de celular */
+.cinta{background:var(--rb);font-weight:700}
+.logo{display:inline-flex;align-items:center;min-height:44px}
+.idi a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 12px}
+.pre .cinta2{font-size:12px}
+.fin a{display:inline-block;padding:12px 0}
+@media (max-width:560px){.g4{grid-template-columns:1fr}}
+@media (max-width:760px){.contacto a.big{padding:9px 0}footer li a{padding:11px 0}}
+/* pantallas táctiles anchas (tableta y celular acostado): los mismos tamaños de toque */
+@media (max-width:1140px){
+  footer ul{gap:2px}footer li a{display:inline-block;padding:11px 0}
+  .tabla .enl{display:inline-flex;align-items:center;min-height:46px}
+  .contacto a.big{padding:9px 0}
+}
+.claro .tabla td[data-l]::before{color:var(--gris)}
