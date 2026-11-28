@@ -1,0 +1,65 @@
+// Juventus Residency · propuesta de web · sin librerías
+(function () {
+  var d = document, top = d.querySelector('.top'), fija = d.querySelector('.fija');
+  // cabecera sólida al bajar + barra fija de APPLY en celular
+  function alScroll() {
+    var y = window.scrollY || 0;
+    if (top) top.classList.toggle('sol', y > 40);
+    if (fija) fija.classList.toggle('ver', y > 520);
+  }
+  window.addEventListener('scroll', alScroll, { passive: true }); alScroll();
+  // menú de celular
+  var ham = d.querySelector('.ham');
+  if (ham) ham.addEventListener('click', function () { var a = d.documentElement.classList.toggle('abierto'); ham.setAttribute('aria-expanded', a ? 'true' : 'false'); });
+  d.querySelectorAll('.nav a').forEach(function (a) { a.addEventListener('click', function () { d.documentElement.classList.remove('abierto'); }); });
+  // aparición al hacer scroll
+  var rv = d.querySelectorAll('.rv');
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    rv.forEach(function (e) { io.observe(e); });
+  } else rv.forEach(function (e) { e.classList.add('in'); });
+  // video del hero: se carga después de pintar la página; no arranca con ahorro de datos ni con "reducir movimiento"
+  var v = d.querySelector('video.fondo[data-pc]');
+  if (v) {
+    var c = navigator.connection || {}, quieto = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!quieto && !c.saveData && !/(^|-)2g$/.test(c.effectiveType || '')) {
+      var poner = function () {
+        v.src = matchMedia('(max-width: 760px) and (orientation: portrait)').matches ? v.dataset.cel : v.dataset.pc;
+        v.addEventListener('canplay', function () { v.classList.add('ok'); var p = v.play(); if (p && p.catch) p.catch(function () {}); }, { once: true });
+        v.load();
+      };
+      if (d.readyState === 'complete') setTimeout(poner, 150); else window.addEventListener('load', function () { setTimeout(poner, 150); });
+    }
+  }
+  // contadores
+  d.querySelectorAll('[data-n]').forEach(function (el) {
+    var fin = +el.dataset.n, ini = null;
+    if (!('IntersectionObserver' in window)) return;
+    new IntersectionObserver(function (es, o) {
+      if (!es[0].isIntersecting) return; o.disconnect();
+      requestAnimationFrame(function paso(t) { if (!ini) ini = t; var k = Math.min(1, (t - ini) / 900); el.textContent = Math.round(fin * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(paso); });
+    }, { threshold: 0.6 }).observe(el);
+  });
+  // formulario por pasos (maqueta: no envía datos a ningún lado)
+  var f = d.querySelector('.form');
+  if (f) {
+    var pasos = f.querySelectorAll('fieldset'), barras = f.querySelectorAll('.barra i'), i = 0, err = f.querySelector('.err');
+    var atras = f.querySelector('[data-atras]'), sig = f.querySelector('[data-sig]');
+    var pre = new URLSearchParams(location.search).get('program');
+    if (pre) { var r = f.querySelector('input[name=program][value="' + pre + '"]'); if (r) r.checked = true; }
+    function ver() {
+      pasos.forEach(function (p, k) { p.classList.toggle('act', k === i); });
+      barras.forEach(function (b, k) { b.classList.toggle('ok', k <= i); });
+      atras.style.visibility = i ? 'visible' : 'hidden';
+      sig.textContent = i === pasos.length - 1 ? sig.dataset.fin : sig.dataset.txt;
+      err.textContent = '';
+    }
+    sig.addEventListener('click', function () {
+      var malos = [].filter.call(pasos[i].querySelectorAll('[required]'), function (c) { return c.type === 'radio' ? !f.querySelector('input[name=' + c.name + ']:checked') : !c.value.trim() || (c.type === 'email' && !/^\S+@\S+\.\S+$/.test(c.value)); });
+      if (malos.length) { err.textContent = f.dataset.err; malos[0].focus(); return; }
+      if (i < pasos.length - 1) { i++; ver(); f.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else f.classList.add('fin');
+    });
+    atras.addEventListener('click', function () { if (i) { i--; ver(); } });
+    ver();
+  }
+})();
