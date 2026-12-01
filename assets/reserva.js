@@ -19,8 +19,9 @@
   }
   var cfgP = null;
   function config() {
+    if (!cfgP) { try { var gu = JSON.parse(sessionStorage.getItem('jr_cfg') || 'null'); if (gu && gu.c && Date.now() - gu.t < 600000) cfgP = Promise.resolve(gu.c); } catch (e) {} }
     if (!cfgP) cfgP = Promise.race([post({ accion: 'config' }), new Promise(function (_, no) { setTimeout(function () { no(new Error('t')); }, 6000); })])
-      .then(function (c) { if (!c || !c.ok || !c.precios) throw new Error('cfg'); c.inicios = (c.inicios || []).map(function (x) { return typeof x === 'string' ? { fecha: x, max_semanas: 4 } : x; }); return c; })
+      .then(function (c) { if (!c || !c.ok || !c.precios) throw new Error('cfg'); c.inicios = (c.inicios || []).map(function (x) { return typeof x === 'string' ? { fecha: x, max_semanas: 4 } : x; }); try { sessionStorage.setItem('jr_cfg', JSON.stringify({ t: Date.now(), c: c })); } catch (e) {} return c; })
       .catch(function () { return RESPALDO; });
     return cfgP;
   }
