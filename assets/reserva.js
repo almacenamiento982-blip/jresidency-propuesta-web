@@ -8,10 +8,10 @@
   var API = 'https://abrjwvfeymexkwecjpxr.supabase.co/functions/v1/residency-inscripcion';
   var d = document, ES = d.documentElement.lang === 'es';
   var T = function (en, es) { return ES ? es : en; };
-  var RESPALDO = { ok: true, abierto: true, moneda: 'USD', precios: { 1: 2750, 2: 4900, 3: 6600, 4: 8000 }, reserva: 500, saldo_dias_antes: 45,
+  var RESPALDO = { ok: true, abierto: true, moneda: 'USD', precios: { 1: 2700, 2: 4900, 3: 6600, 4: 8000 }, reserva: 500, saldo_dias_antes: 45,
     inicios: ['2027-06-07', '2027-06-14', '2027-06-21', '2027-06-28', '2027-07-05', '2027-07-12', '2027-07-19', '2027-07-26'].map(function (f) {
       var fin = new Date('2027-08-02T12:00:00Z'), ini = new Date(f + 'T12:00:00Z'); return { fecha: f, max_semanas: Math.max(0, Math.min(4, Math.floor((fin - ini) / 6048e5))) }; }),
-    edad_min: 12, edad_max: 17, por_confirmar: true, stripe: false, respaldo: true };
+    edad_min: 12, edad_max: 19, anio_desde: 2008, anio_hasta: 2015, por_confirmar: false, stripe: false, respaldo: true };
 
   function post(datos) {
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) })
@@ -80,15 +80,16 @@
     function rangoNac() {
       var k = cfg || RESPALDO, el = f.querySelector('[name=p_dob]'); if (!el) return;
       var ref = new Date('2027-07-01T12:00:00Z');
-      var desde = new Date(Date.UTC(ref.getUTCFullYear() - k.edad_max - 1, ref.getUTCMonth(), ref.getUTCDate() + 1));
-      var hasta = new Date(Date.UTC(ref.getUTCFullYear() - k.edad_min, ref.getUTCMonth(), ref.getUTCDate()));
+      var porAnio = k.anio_desde && k.anio_hasta;   // 01-12: Christian → por año de nacimiento (incluye a los de 2015 que cumplen 12 más tarde)
+      var desde = porAnio ? new Date(Date.UTC(k.anio_desde, 0, 1)) : new Date(Date.UTC(ref.getUTCFullYear() - k.edad_max - 1, ref.getUTCMonth(), ref.getUTCDate() + 1));
+      var hasta = porAnio ? new Date(Date.UTC(k.anio_hasta, 11, 31)) : new Date(Date.UTC(ref.getUTCFullYear() - k.edad_min, ref.getUTCMonth(), ref.getUTCDate()));
       var iso = function (x) { return x.toISOString().slice(0, 10); };
       var larga = function (x) { return x.toLocaleDateString(ES ? 'es' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); };
       var ayuda = f.querySelector('.ayuda-nac');
       if (!esCamp()) { el.removeAttribute('min'); el.removeAttribute('max'); if (ayuda) ayuda.remove(); return; }
       el.min = iso(desde); el.max = iso(hasta);
       if (!ayuda) { ayuda = d.createElement('small'); ayuda.className = 'ayuda-nac'; el.insertAdjacentElement('afterend', ayuda); }
-      ayuda.textContent = T('Born between ', 'Nacidos entre el ') + larga(desde) + T(' and ', ' y el ') + larga(hasta) + ' (' + k.edad_min + '–' + k.edad_max + T(' years old on July 1, 2027)', ' años al 1 de julio de 2027)');
+      ayuda.textContent = porAnio ? T('Born ', 'Nacidos de ') + k.anio_desde + T(' to ', ' a ') + k.anio_hasta + ' (' + k.edad_min + '–' + k.edad_max + T(' years old)', ' años)') : T('Born between ', 'Nacidos entre el ') + larga(desde) + T(' and ', ' y el ') + larga(hasta) + ' (' + k.edad_min + '–' + k.edad_max + T(' years old on July 1, 2027)', ' años al 1 de julio de 2027)');
     }
     eleg.addEventListener('click', function (e) { if (e.target.classList.contains('cambiar')) { i = 0; ver(); } });
     var q = new URLSearchParams(location.search), pre = q.get('program');
