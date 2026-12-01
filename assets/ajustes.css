@@ -176,3 +176,42 @@ footer h4{color:#b4b4b4}
 .iti__country-name{color:#eee!important}.iti__dial-code{color:#9a9a9a!important}
 .iti__selected-dial-code{color:#e6e6e6;font:400 16px Inter,sans-serif;letter-spacing:0}
 .iti--fullscreen-popup.iti--container{background:rgba(0,0,0,.7)}
+
+/* 01-12 auditoría UX: resumen de pago con reserva */
+.resumen .hoy{border-top:1px solid #444;padding-top:10px;color:#fff;font-weight:700}.resumen .hoy b{font-size:18px}.resumen .sal{font-size:14px;color:#cfcfcf}
+/* 01-12 auditoría UX: accesibilidad con teclado y menú */
+.saltar{position:absolute;left:12px;top:-60px;z-index:100;background:#fff;color:#111;padding:12px 16px;font-weight:700;text-decoration:none;border-radius:4px}.saltar:focus{top:12px}
+main:focus{outline:none}
+.btn:focus-visible,.fija a:focus-visible,.idi a:focus-visible,.ham:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (max-width:1140px){.nav a.m.apl{background:#E0153D;color:#fff;text-align:center;margin-top:18px;border-bottom:0;padding:16px}}
+/* 01-12 auditoría UX: tarjetas de programa con la foto más visible arriba (el velo oscuro queda solo donde va el texto) */
+.prog img[src*="act_banca"]{object-position:60% 50%}
+.prog::after{background:linear-gradient(180deg,rgba(0,0,0,.06) 0%,rgba(0,0,0,.18) 28%,rgba(0,0,0,.78) 52%,rgba(0,0,0,.95) 100%)!important}
+/* 01-12 auditoría UX: retratos del staff sin cortar la cabeza, "More info" con área de toque cómoda, encuadres */
+.per .foto img{object-position:50% 4%}
+td a.enl{display:inline-flex;align-items:center;min-height:44px}
+.g2 .foto img[src*="ca_edificio"]{object-position:78% 50%}
+@media (max-width:760px){.prog::after{background:linear-gradient(180deg,rgba(0,0,0,.08) 0%,rgba(0,0,0,.4) 20%,rgba(0,0,0,.86) 38%,rgba(0,0,0,.96) 100%)!important}}
+/* 01-12 auditoría UX: en celular las tarjetas de programa van con la foto arriba y el texto abajo (nada de texto sobre las caras) */
+@media (max-width:760px){.prog{min-height:0!important;padding:0 0 24px!important;background:#1a1a1a;justify-content:flex-start}.prog img{position:relative!important;inset:auto!important;height:auto!important;aspect-ratio:4/3;margin-bottom:20px}.prog::after{display:none!important}.prog>*:not(img):not(.etq){margin-left:20px;margin-right:20px}.prog:hover img{transform:none}}
+/* ===== 01-12 · David (reunión con Alessandro): el rojo pasa a ser el DORADO de Juventus #C9A34E (mate, plano) =====
+   Dorado sobre oscuro = 7,9:1. Sobre fondo claro se usa dorado oscuro #7A5C12 (5,5:1). En botones dorados, texto negro (blanco sobre dorado no llega a AA).
+   Los rojos de error de los formularios se mantienen: son señales de error, no color de marca. */
+:root{--red:#C9A34E;--rb:#C9A34E;--red2:#7A5C12;--oro:#C9A34E;--oro-h:#DDBB66}
+.btn{background:var(--oro);border-color:var(--oro);color:#111}
+.btn:hover{background:var(--oro-h);border-color:var(--oro-h);color:#111}
+.btn.lin{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+.btn.lin:hover{background:#fff;color:#111;border-color:#fff}
+.cinta{background:var(--oro);color:#111}
+.prog .etq,.pre .cinta2,.fija .btn{background:var(--oro);color:#111}
+.tar.cta{background:var(--oro);border-color:var(--oro);color:#111}
+.tar.cta h3,.tar.cta p{color:#111}
+.tar.cta .btn.lin{border-color:#111;color:#111}.tar.cta .btn.lin:hover{background:#111;color:#fff;border-color:#111}
+.pre.top1,.opc label:has(input:checked){background:#1d1a12}
+.sinstripe{background:#1d1a12;border-left-color:var(--oro)}
+@media (max-width:1140px){.nav a.m.apl{background:var(--oro);color:#111}}
+.claro .btn:not(.lin){color:#111}
+::selection{background:var(--oro);color:#111}
+/* 01-12 reunión: tercera opción de pago "Hablar primero con el equipo" */
+.form .modo label>span{display:block;font-weight:700;color:#fff;font-size:18px;margin-top:2px}
+@media (min-width:641px){.form .modo label:last-child{grid-column:1/-1}}

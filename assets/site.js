@@ -12,6 +12,8 @@
   var ham = d.querySelector('.ham');
   if (ham) ham.addEventListener('click', function () { var a = d.documentElement.classList.toggle('abierto'); ham.setAttribute('aria-expanded', a ? 'true' : 'false'); });
   d.querySelectorAll('.nav a').forEach(function (a) { a.addEventListener('click', function () { d.documentElement.classList.remove('abierto'); }); });
+  // 01-12: Escape cierra el menú y devuelve el foco al botón
+  d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && d.documentElement.classList.contains('abierto')) { d.documentElement.classList.remove('abierto'); if (ham) { ham.setAttribute('aria-expanded', 'false'); ham.focus(); } } });
   // aparición al hacer scroll
   var rv = d.querySelectorAll('.rv');
   if ('IntersectionObserver' in window) {

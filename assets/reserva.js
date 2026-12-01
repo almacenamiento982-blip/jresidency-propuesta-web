@@ -105,7 +105,7 @@
       barras.forEach(function (b, k) { b.classList.toggle('ok', k <= i); b.style.display = k < act.length ? '' : 'none'; });
       atras.style.visibility = i ? 'visible' : 'hidden';
       var ult = i === act.length - 1;
-      sig.textContent = !ult ? sig.dataset.txt : (esCamp() ? (cfg && cfg.stripe && cfg.abierto !== false ? sig.dataset.pagar : sig.dataset.fin) : sig.dataset.fin);
+      sig.textContent = !ult ? sig.dataset.txt : (esCamp() ? (cfg && cfg.stripe && cfg.abierto !== false && modo() !== 'contacto' ? sig.dataset.pagar : sig.dataset.fin) : sig.dataset.fin);
       err.textContent = ''; marcarEleg(); rangoNac();
       if (act[i] === pasos[3]) pintarPago();
     }
@@ -133,8 +133,11 @@
       var filas = n ? '<div><span>' + n + ' ' + (n === 1 ? T('week', 'semana') : T('weeks', 'semanas')) + (elIni.value ? ' · ' + fecha(elIni.value) : '') + '</span><b>' + usd(cfg.precios[n]) + '</b></div>' : '';
       if (n && desc.monto) filas += '<div class="dsc"><span>' + T('Discount', 'Descuento') + ' (' + desc.codigo + ')</span><b>−' + usd(desc.monto) + '</b></div>';
       filas += '<div class="tot"><span>Total</span><b>' + (n ? usd(tot) : '—') + '</b></div>';
-      elRes.innerHTML = filas;
       var res = Math.min(cfg.reserva, tot), lim = elIni.value ? fecha(sumaDias(elIni.value, -cfg.saldo_dias_antes), true) : '';
+      if (n && modo() === 'contacto') filas += '<div class="hoy"><span>' + T('Pay today', 'Pagas hoy') + '</span><b>' + usd(0) + '</b></div><div class="sal"><span>' + T('Our team contacts you before any payment', 'Nuestro equipo te contacta antes de cualquier pago') + '</span></div>';
+      // 01-12: con reserva, el resumen dice cuánto se paga hoy y cuánto queda de saldo
+      if (n && modo() === 'reserva' && tot > cfg.reserva) filas += '<div class="hoy"><span>' + T('Pay today', 'Pagas hoy') + '</span><b>' + usd(res) + '</b></div><div class="sal"><span>' + T('Balance', 'Saldo') + (lim ? T(' (due by ', ' (antes del ') + lim + ')' : '') + '</span><b>' + usd(tot - res) + '</b></div>';
+      elRes.innerHTML = filas;
       elModo.querySelector('[data-m=total]').textContent = n ? usd(tot) : '';
       elModo.querySelector('[data-m=reserva]').textContent = n ? usd(res) : usd(cfg.reserva);
       elModo.querySelector('[data-m=saldo]').textContent = n ? T('Balance of ', 'Saldo de ') + usd(Math.max(0, tot - res)) + (lim ? T(' due by ', ' antes del ') + lim : T(' paid later with a secure link', ' que se paga después con un enlace seguro')) : '';
@@ -143,9 +146,9 @@
       f.querySelector('[data-sinstripe]').hidden = !!cfg.stripe;
       ver2();
     }
-    function ver2() { var ult = i === activos().length - 1; if (ult && esCamp()) sig.textContent = cfg && cfg.stripe ? sig.dataset.pagar : sig.dataset.fin; }
+    function ver2() { var ult = i === activos().length - 1; if (ult && esCamp()) sig.textContent = cfg && cfg.stripe && modo() !== 'contacto' ? sig.dataset.pagar : sig.dataset.fin; }
     elIni.addEventListener('change', pintarPago);
-    f.querySelectorAll('input[name=paymode]').forEach(function (r) { r.addEventListener('change', pintarPago); });
+    f.querySelectorAll('input[name=paymode]').forEach(function (r) { r.addEventListener('change', function () { pintarPago(); ver2(); }); });
     function validarCodigo() {
       var c = elCod.value.trim().toUpperCase(); elCodMsg.className = 'codmsg';
       if (!c) { desc = { codigo: '', monto: 0 }; elCodMsg.textContent = ''; pintarPago(); return Promise.resolve(); }
@@ -192,7 +195,7 @@
     function iniTel() {
       if (iti || !elTel || !window.intlTelInput) return;
       var reg = ((navigator.language || '').split('-')[1] || '').toLowerCase(), tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
-      var ini = /^America\/(Bogota)/.test(tz) ? 'co' : /^America\/(Mexico_City|Monterrey|Cancun|Merida|Tijuana|Chihuahua|Hermosillo|Mazatlan)/.test(tz) ? 'mx' : /^Asia\/(Shanghai|Chongqing|Harbin|Urumqi)/.test(tz) ? 'cn' : /^Europe\/Rome/.test(tz) ? 'it' : (/^[a-z]{2}$/.test(reg) ? reg : 'us');
+      var ini = /^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Juneau|Indiana|Kentucky|North_Dakota|Menominee)|Pacific\/Honolulu)/.test(tz) ? 'us' : /^America\/Puerto_Rico/.test(tz) ? 'pr' : /^America\/(Bogota)/.test(tz) ? 'co' : /^America\/(Mexico_City|Monterrey|Cancun|Merida|Tijuana|Chihuahua|Hermosillo|Mazatlan)/.test(tz) ? 'mx' : /^Asia\/(Shanghai|Chongqing|Harbin|Urumqi)/.test(tz) ? 'cn' : /^Europe\/Rome/.test(tz) ? 'it' : (/^[a-z]{2}$/.test(reg) ? reg : 'us');
       elTel.removeAttribute('placeholder');
       iti = window.intlTelInput(elTel, { initialCountry: ini, countryOrder: ['us', 'mx', 'co', 'cn', 'ca', 'it'], separateDialCode: true, strictMode: true,
         formatAsYouType: true, countrySearch: true, countryNameLocale: ES ? 'es' : 'en',
@@ -221,7 +224,7 @@
       return { accion: 'alta', programa: prog(), semana_inicio: esCamp() ? elIni.value : null, semanas: esCamp() ? sem() : null,
         jugador: { nombre: g('p_first'), apellido: g('p_last'), nacimiento: g('p_dob'), genero: g('p_gender'), posicion: g('p_pos'), equipo: g('p_team') },
         tutor: { nombre: g('g_name'), correo: g('g_email'), telefono: telefono(), pais: g('g_country') },
-        comentario: g('msg'), ref: a.ref || '', codigo: esCamp() ? desc.codigo : '',
+        comentario: (esCamp() && modo() === 'contacto' ? T('[Wants to talk to the team before paying] ', '[Quiere hablar con el equipo antes de pagar] ') : '') + g('msg'), ref: a.ref || '', codigo: esCamp() ? desc.codigo : '',
         utm: { source: a.utm_source || '', medium: a.utm_medium || '', campaign: a.utm_campaign || '', content: a.utm_content || '', term: a.utm_term || '' },
         idioma: ES ? 'es' : 'en', acepta_terminos: esCamp() ? f.querySelector('[name=terms]').checked : true, hp: g('website'),
         id: bor ? bor.id : undefined, token: bor ? bor.token : undefined };
@@ -240,7 +243,7 @@
         try { var ult = JSON.stringify({ id: r.id, token: r.token }); sessionStorage.setItem('jr_ultima', ult); localStorage.setItem('jr_ultima', ult); localStorage.removeItem(BOR); } catch (e) {}
         bor = null;
         px('Lead', { content_name: prog(), value: esCamp() ? r.total : 0, currency: 'USD' }, r.id);
-        if (!esCamp() || !r.stripe) { recibido(r); return; }
+        if (!esCamp() || !r.stripe || modo() === 'contacto') { recibido(r); return; }
         var gr = new URL((d.querySelector('link[data-gracias]') || {}).href || (location.pathname + 'gracias/'), location.href);
         gr.searchParams.set('id', r.id); gr.searchParams.set('token', r.token);
         var ok = gr.href + '&cs={CHECKOUT_SESSION_ID}', no = gr.href + '&cancel=1';
