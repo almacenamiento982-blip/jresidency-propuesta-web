@@ -75,14 +75,6 @@
     function marcarEleg() {
       var c = f.querySelector('input[name=program]:checked');
       eleg.innerHTML = c ? '<span>' + f.dataset.prog + ':</span> <b>' + c.parentNode.querySelector('b').textContent + '</b> <button type="button" class="cambiar">' + f.dataset.cambiar + '</button>' : '';
-      // 01-12 (David): quien entra directo desde la landing ve el precio desde el paso 2 (no solo en el paso 1)
-      if (c && esCamp()) {
-        var k = cfg || RESPALDO, p = k.precios, s = +(new URLSearchParams(location.search).get('weeks')) || 0, linea;
-        if (s && p[s]) linea = s + ' ' + (s === 1 ? T('week', 'semana') : T('weeks', 'semanas')) + ': <b>' + usd(p[s]) + '</b>';
-        else linea = T('From ', 'Desde ') + '<b>' + usd(p[1]) + '</b> ' + T('(1 week) · up to 4 weeks', '(1 semana) · hasta 4 semanas');
-        if (k.reserva) linea += ' · ' + T('or reserve with ', 'o reserva con ') + '<b>' + usd(k.reserva) + '</b>';
-        eleg.insertAdjacentHTML('beforeend', '<span class="precio-eleg">' + linea + '</span>');
-      }
     }
     // 01-12 (David): rango de fechas de nacimiento válido visible desde antes de escribir, y el calendario limitado a ese rango
     function rangoNac() {
@@ -191,6 +183,20 @@
 
     // --- envío ---
     var enviando = false;
+    // 01-12 (David): lo que la familia diligencia se guarda como "sin terminar" al pasar del paso 3 (ya dejó correo o teléfono) y del 4,
+    // para poder escribirle si no envía la solicitud. La solicitud final completa ese mismo registro (id + token).
+    var BOR = 'jr_borrador', bor = null;
+    try { bor = JSON.parse(localStorage.getItem(BOR) || 'null'); } catch (e) {}
+    var tBor = null;
+    if (pasos[3]) pasos[3].addEventListener('change', function () { clearTimeout(tBor); tBor = setTimeout(function () { if (!enviando && !f.classList.contains('fin')) guardarBorrador(4); }, 1500); });
+    // aviso en el paso 3: guardamos los datos para ayudar a terminar la solicitud
+    if (pasos[2] && !pasos[2].querySelector('.aviso-borrador')) { var av = d.createElement('p'); av.className = 'aviso-borrador mute';
+      av.textContent = T('We save your details as you go so our team can help you finish your application.', 'Guardamos tus datos a medida que avanzas para que nuestro equipo pueda ayudarte a terminar la solicitud.'); pasos[2].appendChild(av); }
+    function guardarBorrador(paso) {
+      var x = datos(); x.accion = 'borrador'; x.paso = paso; if (bor) { x.id = bor.id; x.token = bor.token; }
+      if (!x.tutor.correo && !x.tutor.telefono) return;
+      post(x).then(function (r) { if (r && r.ok && r.id && !r.completa) { bor = { id: r.id, token: r.token }; try { localStorage.setItem(BOR, JSON.stringify(bor)); } catch (e) {} } }).catch(function () {});
+    }
     function datos() {
       var g = function (n) { var c = f.querySelector('[name=' + n + ']'); return c ? c.value.trim() : ''; }, a = atrib();
       return { accion: 'alta', programa: prog(), semana_inicio: esCamp() ? elIni.value : null, semanas: esCamp() ? sem() : null,
@@ -198,7 +204,8 @@
         tutor: { nombre: g('g_name'), correo: g('g_email'), telefono: g('g_phone'), pais: g('g_country') },
         comentario: g('msg'), ref: a.ref || '', codigo: esCamp() ? desc.codigo : '',
         utm: { source: a.utm_source || '', medium: a.utm_medium || '', campaign: a.utm_campaign || '', content: a.utm_content || '', term: a.utm_term || '' },
-        idioma: ES ? 'es' : 'en', acepta_terminos: esCamp() ? f.querySelector('[name=terms]').checked : true, hp: g('website') };
+        idioma: ES ? 'es' : 'en', acepta_terminos: esCamp() ? f.querySelector('[name=terms]').checked : true, hp: g('website'),
+        id: bor ? bor.id : undefined, token: bor ? bor.token : undefined };
     }
     function recibido(r) {
       f.classList.add('fin');
@@ -211,7 +218,8 @@
       var fin = function (m) { enviando = false; sig.disabled = false; sig.textContent = txt; if (m) err.textContent = m; };
       post(datos()).then(function (r) {
         if (!r || !r.ok) { fin((r && r.mensaje) || T('We could not send the application. Please try again or write to us on WhatsApp.', 'No pudimos enviar la solicitud. Intenta de nuevo o escríbenos por WhatsApp.')); return; }
-        try { var ult = JSON.stringify({ id: r.id, token: r.token }); sessionStorage.setItem('jr_ultima', ult); localStorage.setItem('jr_ultima', ult); } catch (e) {}
+        try { var ult = JSON.stringify({ id: r.id, token: r.token }); sessionStorage.setItem('jr_ultima', ult); localStorage.setItem('jr_ultima', ult); localStorage.removeItem(BOR); } catch (e) {}
+        bor = null;
         px('Lead', { content_name: prog(), value: esCamp() ? r.total : 0, currency: 'USD' }, r.id);
         if (!esCamp() || !r.stripe) { recibido(r); return; }
         var gr = new URL((d.querySelector('link[data-gracias]') || {}).href || (location.pathname + 'gracias/'), location.href);
@@ -226,6 +234,7 @@
     sig.addEventListener('click', function () {
       var act = activos(), malos = valida(act[i]);
       if (malos.length) { err.textContent = f.dataset.err; (malos[0].type === 'radio' ? malos[0].parentNode : malos[0]).scrollIntoView({ block: 'center', behavior: 'smooth' }); try { malos[0].focus({ preventScroll: true }); } catch (e) {} return; }
+      if (act[i] === pasos[2]) guardarBorrador(3);   // paso 3: ya dejó correo o teléfono
       if (i < act.length - 1) { i++; ver(); subir(); return; }
       if (esCamp() && cfg && cfg.abierto === false) { err.textContent = T('Applications are closed at the moment.', 'Las inscripciones están cerradas por ahora.'); return; }
       enviar();
