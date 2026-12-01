@@ -158,3 +158,21 @@ footer h4{color:#b4b4b4}
 .prog::after{background:linear-gradient(180deg,rgba(0,0,0,.52) 0%,rgba(0,0,0,.84) 42%,rgba(0,0,0,.97) 100%)}
 @media (max-width:760px){.prog::after{background:linear-gradient(180deg,rgba(0,0,0,.45) 0%,rgba(0,0,0,.88) 36%,rgba(0,0,0,.97) 100%)}}
 .aviso-borrador{margin-top:14px;font-size:13px;line-height:1.45;color:#a9a9a9}
+/* 01-12 · Apply: foto doble (grupo arriba + campus abajo, fundidas) */
+.apl-f .fundido{position:relative}
+.apl-f .fundido .foto{position:relative;width:100%;border:0}
+.apl-f .fundido .foto.grupo{aspect-ratio:1/1;-webkit-mask-image:linear-gradient(to bottom,#000 74%,transparent 100%);mask-image:linear-gradient(to bottom,#000 74%,transparent 100%)}
+.apl-f .fundido .foto.campus{aspect-ratio:3/2;margin-top:-18%;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 26%);mask-image:linear-gradient(to bottom,transparent 0,#000 26%)}
+.apl-f .fundido .foto.campus img{object-position:50% 55%}
+/* 01-12 · Apply: celular con bandera e indicativo (intl-tel-input), tema oscuro. La lista puede ir al <body> (celular), por eso los estilos son globales */
+.apl-form .iti{display:block;width:100%}
+.apl-form .iti input[type=tel]{width:100%}
+.iti{--iti-border-color:#3a3a3a;--iti-dropdown-bg:#1b1b1b;--iti-hover-color:#2c2c2c;--iti-dialcode-color:#bdbdbd;--iti-arrow-color:#cfcfcf;--iti-icon-color:#9a9a9a}
+.iti__dropdown-content{background:#1b1b1b!important;color:#eee;border:1px solid #3a3a3a;font:400 15px/1.3 Inter,sans-serif;letter-spacing:0;text-transform:none}
+.iti__search-input{background:#111!important;color:#fff!important;border:0;border-bottom:1px solid #3a3a3a;padding:11px 12px 11px 38px!important;font:400 15px Inter,sans-serif}
+.iti__country-list,.iti__dropdown-content .iti__country-list{background:#1b1b1b!important}
+.iti__search-input::placeholder{color:#8a8a8a}
+.iti__country{color:#eee}.iti__country.iti__highlight{background:#2c2c2c}
+.iti__country-name{color:#eee!important}.iti__dial-code{color:#9a9a9a!important}
+.iti__selected-dial-code{color:#e6e6e6;font:400 16px Inter,sans-serif;letter-spacing:0}
+.iti--fullscreen-popup.iti--container{background:rgba(0,0,0,.7)}

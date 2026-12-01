@@ -94,7 +94,9 @@
     var q = new URLSearchParams(location.search), pre = q.get('program');
     if (pre === 'camp') pre = 'training_camp';
     if (pre) { var r = f.querySelector('input[name=program][value="' + pre + '"]'); if (r) { r.checked = true; i = 1; } }
-    f.querySelectorAll('input[name=program]').forEach(function (r) { r.addEventListener('change', function () { if (i === 0) setTimeout(function () { i = 1; ver(); subir(); }, 260); }); });
+    // 01-12 (David): al volver al paso 1, tocar el programa YA marcado no dispara 'change' → se avanza también con 'click'
+    var tAv = null; function avanzarProg() { if (i !== 0) return; clearTimeout(tAv); tAv = setTimeout(function () { if (i === 0 && prog()) { i = 1; ver(); subir(); } }, 260); }
+    f.querySelectorAll('input[name=program]').forEach(function (r) { r.addEventListener('change', avanzarProg); r.addEventListener('click', avanzarProg); });
     var top = d.querySelector('.top');
     function subir() { var y = f.getBoundingClientRect().top + window.scrollY - (top ? top.offsetHeight + top.offsetTop : 0) - 8; window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); }
     function ver() {
@@ -170,7 +172,7 @@
         if (c.type === 'checkbox') m = c.checked ? '' : T('Please accept to continue.', 'Acepta para continuar.');
         else if (!c.value.trim()) m = T('Required.', 'Obligatorio.');
         else if (c.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.value.trim())) m = T('Enter a valid email.', 'Escribe un correo válido.');
-        else if (c.type === 'tel' && c.value.replace(/\D/g, '').length < 7) m = T('Enter a valid phone number with country code.', 'Escribe un teléfono válido con código de país.');
+        else if (c.type === 'tel' && (iti ? !(iti.isValidNumberPrecise ? iti.isValidNumberPrecise() : iti.isValidNumber()) : c.value.replace(/\D/g, '').length < 7)) m = T('Enter a valid mobile number for the selected country.', 'Escribe un celular válido para el país elegido.');
         else if (c.name === 'p_dob' && esCamp() && cfg) { var e = edad(c.value); if (!(e >= cfg.edad_min && e <= cfg.edad_max)) m = T('The camp is for players aged ', 'El camp es para jugadores de ') + cfg.edad_min + '–' + cfg.edad_max + T(' (age on July 1, 2027).', ' años (edad al 1 de julio de 2027).'); }
         marca(c, m); if (m) malos.push(c);
       });
@@ -185,6 +187,23 @@
     var enviando = false;
     // 01-12 (David): lo que la familia diligencia se guarda como "sin terminar" al pasar del paso 3 (ya dejó correo o teléfono) y del 4,
     // para poder escribirle si no envía la solicitud. La solicitud final completa ese mismo registro (id + token).
+    // 01-12 (David): celular con bandera e indicativo del país (intl-tel-input). Se guarda en formato internacional (+57…).
+    var elTel = f.querySelector('[name=g_phone]'), iti = null;
+    function iniTel() {
+      if (iti || !elTel || !window.intlTelInput) return;
+      var reg = ((navigator.language || '').split('-')[1] || '').toLowerCase(), tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+      var ini = /^America\/(Bogota)/.test(tz) ? 'co' : /^America\/(Mexico_City|Monterrey|Cancun|Merida|Tijuana|Chihuahua|Hermosillo|Mazatlan)/.test(tz) ? 'mx' : /^Asia\/(Shanghai|Chongqing|Harbin|Urumqi)/.test(tz) ? 'cn' : /^Europe\/Rome/.test(tz) ? 'it' : (/^[a-z]{2}$/.test(reg) ? reg : 'us');
+      elTel.removeAttribute('placeholder');
+      iti = window.intlTelInput(elTel, { initialCountry: ini, countryOrder: ['us', 'mx', 'co', 'cn', 'ca', 'it'], separateDialCode: true, strictMode: true,
+        formatAsYouType: true, countrySearch: true, countryNameLocale: ES ? 'es' : 'en',
+        uiTranslations: ES ? { selectedCountryAriaLabel: 'País seleccionado ${countryName} (${dialCode})', noCountrySelected: 'Elige el país', countryListAriaLabel: 'Lista de países', searchPlaceholder: 'Buscar país', clearSearchAriaLabel: 'Borrar búsqueda', closeCountrySelectorAriaLabel: 'Cerrar', searchEmptyState: 'Sin resultados', searchSummaryAria: function (n) { return n + ' resultados'; } } : {} });
+      // el país del celular rellena "País" si todavía está vacío
+      var pa = f.querySelector('[name=g_country]');
+      function ponPais() { var c = iti.getSelectedCountry ? iti.getSelectedCountry() : null; if (pa && !pa.value.trim() && c && c.iso2) { try { pa.value = new Intl.DisplayNames([ES ? 'es' : 'en'], { type: 'region' }).of(c.iso2.toUpperCase()); } catch (e) {} } }
+      elTel.addEventListener('countrychange', ponPais); elTel.addEventListener('blur', ponPais);
+    }
+    if (window.intlTelInput) iniTel(); else window.addEventListener('load', iniTel);
+    function telefono() { if (iti) { var n = iti.getNumber(); if (n) return n; } return elTel ? elTel.value.trim() : ''; }
     var BOR = 'jr_borrador', bor = null;
     try { bor = JSON.parse(localStorage.getItem(BOR) || 'null'); } catch (e) {}
     var tBor = null;
@@ -201,7 +220,7 @@
       var g = function (n) { var c = f.querySelector('[name=' + n + ']'); return c ? c.value.trim() : ''; }, a = atrib();
       return { accion: 'alta', programa: prog(), semana_inicio: esCamp() ? elIni.value : null, semanas: esCamp() ? sem() : null,
         jugador: { nombre: g('p_first'), apellido: g('p_last'), nacimiento: g('p_dob'), genero: g('p_gender'), posicion: g('p_pos'), equipo: g('p_team') },
-        tutor: { nombre: g('g_name'), correo: g('g_email'), telefono: g('g_phone'), pais: g('g_country') },
+        tutor: { nombre: g('g_name'), correo: g('g_email'), telefono: telefono(), pais: g('g_country') },
         comentario: g('msg'), ref: a.ref || '', codigo: esCamp() ? desc.codigo : '',
         utm: { source: a.utm_source || '', medium: a.utm_medium || '', campaign: a.utm_campaign || '', content: a.utm_content || '', term: a.utm_term || '' },
         idioma: ES ? 'es' : 'en', acepta_terminos: esCamp() ? f.querySelector('[name=terms]').checked : true, hp: g('website'),
