@@ -41,7 +41,12 @@
     }, { threshold: 0.6 }).observe(el);
   });
   // formulario por pasos (maqueta: no envía datos a ningún lado)
-  var f = d.querySelector('.form');
+  // 30-11: atribución en todas las páginas (?ref= de socio y UTM) para la inscripción de Summer Camps
+  try { var q0 = new URLSearchParams(location.search), at = JSON.parse(localStorage.getItem('jr_attr') || '{}'), cb = false;
+    ['ref', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (k) { var v = q0.get(k); if (v) { at[k] = v.slice(0, 80); cb = true; } });
+    if (cb) { at.ts = Date.now(); localStorage.setItem('jr_attr', JSON.stringify(at)); } } catch (e) {}
+  // el formulario real de inscripción (data-api) lo maneja assets/reserva.js
+  var f = d.querySelector('.form:not([data-api])');
   if (f) {
     var pasos = f.querySelectorAll('fieldset'), barras = f.querySelectorAll('.barra i'), i = 0, err = f.querySelector('.err');
     var atras = f.querySelector('[data-atras]'), sig = f.querySelector('[data-sig]');

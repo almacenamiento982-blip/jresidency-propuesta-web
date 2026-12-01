@@ -1,0 +1,261 @@
+// Juventus Residency · Summer Camps 2027 · inscripción y pago (30-11-2026)
+// Lee la config en vivo (precios, fechas de inicio, reserva) de la función residency-inscripcion de Supabase y maneja:
+//   [data-cfg]  precios/fechas en vivo en la landing y en Training Camps (con respaldo estático igual al contrato)
+//   #solicitud[data-api]  formulario de 4 pasos → alta → checkout de Stripe (o "solicitud recibida" si Stripe aún no está conectado)
+//   #gracias  estado del pago y botón para pagar el saldo
+// Sin datos personales en el código. Contrato: RESIDENCY SUMMER CAMPS/INSCRIPCION_PAGOS_APP/CONTRATO_API.md
+(function () {
+  var API = 'https://abrjwvfeymexkwecjpxr.supabase.co/functions/v1/residency-inscripcion';
+  var d = document, ES = d.documentElement.lang === 'es';
+  var T = function (en, es) { return ES ? es : en; };
+  var RESPALDO = { ok: true, abierto: true, moneda: 'USD', precios: { 1: 2750, 2: 4900, 3: 6600, 4: 8000 }, reserva: 500, saldo_dias_antes: 45,
+    inicios: ['2027-06-07', '2027-06-14', '2027-06-21', '2027-06-28', '2027-07-05', '2027-07-12', '2027-07-19', '2027-07-26'].map(function (f) {
+      var fin = new Date('2027-08-02T12:00:00Z'), ini = new Date(f + 'T12:00:00Z'); return { fecha: f, max_semanas: Math.max(0, Math.min(4, Math.floor((fin - ini) / 6048e5))) }; }),
+    edad_min: 12, edad_max: 17, por_confirmar: true, stripe: false, respaldo: true };
+
+  function post(datos) {
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'http_' + r.status }; }); });
+  }
+  var cfgP = null;
+  function config() {
+    if (!cfgP) cfgP = Promise.race([post({ accion: 'config' }), new Promise(function (_, no) { setTimeout(function () { no(new Error('t')); }, 6000); })])
+      .then(function (c) { if (!c || !c.ok || !c.precios) throw new Error('cfg'); c.inicios = (c.inicios || []).map(function (x) { return typeof x === 'string' ? { fecha: x, max_semanas: 4 } : x; }); return c; })
+      .catch(function () { return RESPALDO; });
+    return cfgP;
+  }
+  var usd = function (n) { return '$' + Math.round(+n || 0).toLocaleString('en-US'); };
+  var MES = ES ? ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'] : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function fecha(iso, conAnio) { var p = iso.split('-'); var s = ES ? (+p[2]) + ' ' + MES[+p[1] - 1] : MES[+p[1] - 1] + ' ' + (+p[2]); return conAnio ? s + (ES ? ' de ' : ', ') + p[0] : s; }
+  function sumaDias(iso, n) { var x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+
+  // ---------- atribución: ?ref= y UTM (también lo guarda site.js en todas las páginas) ----------
+  function atrib() {
+    var a = {}; try { a = JSON.parse(localStorage.getItem('jr_attr') || '{}'); } catch (e) {}
+    var q = new URLSearchParams(location.search), cambio = false;
+    ['ref', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (k) { var v = q.get(k); if (v) { a[k] = v.slice(0, 80); cambio = true; } });
+    if (cambio) { a.ts = Date.now(); try { localStorage.setItem('jr_attr', JSON.stringify(a)); } catch (e) {} }
+    return a;
+  }
+
+  // ---------- precios y fechas en vivo ----------
+  function pintarCfg(c) {
+    d.querySelectorAll('[data-precio]').forEach(function (el) { var n = el.dataset.precio, p = c.precios[n]; if (p) el.textContent = usd(p); });
+    d.querySelectorAll('[data-semana]').forEach(function (el) { var n = +el.dataset.semana, p = c.precios[n]; if (p) el.textContent = usd(p / n) + T(' / week', ' / semana'); });
+    d.querySelectorAll('[data-ahorro]').forEach(function (el) { var n = +el.dataset.ahorro, a = c.precios[1] * n - c.precios[n]; el.textContent = a > 0 ? T('Save ', 'Ahorra ') + usd(a) : ''; });
+    d.querySelectorAll('[data-reserva]').forEach(function (el) { el.textContent = usd(c.reserva); });
+    d.querySelectorAll('[data-desde]').forEach(function (el) { var min = Math.min.apply(null, Object.keys(c.precios).map(function (k) { return c.precios[k] / k; })); el.textContent = usd(min); });
+    d.querySelectorAll('[data-saldo-dias]').forEach(function (el) { el.textContent = c.saldo_dias_antes; });
+    d.querySelectorAll('[data-confirmar]').forEach(function (el) { el.hidden = !c.por_confirmar; });
+    var cont = d.querySelector('[data-inicios]');
+    if (cont && c.inicios.length) cont.innerHTML = c.inicios.map(function (x) {
+      return '<div class="sc-ini"><b>' + fecha(x.fecha) + '</b><span>' + (x.max_semanas >= 4 ? T('1 to 4 weeks', '1 a 4 semanas') : x.max_semanas > 1 ? T('Up to ', 'Hasta ') + x.max_semanas + T(' weeks', ' semanas') : T('1 week', '1 semana')) + '</span></div>'; }).join('');
+    var rango = d.querySelector('[data-rango]');
+    if (rango && c.inicios.length) { var u = c.inicios[c.inicios.length - 1].fecha; rango.textContent = fecha(c.inicios[0].fecha) + ' – ' + fecha(sumaDias(u, 7), true); }
+  }
+  if (d.querySelector('[data-cfg]')) config().then(pintarCfg);
+  atrib();
+
+  // ---------- píxel ----------
+  function px(ev, params, id) { try { if (window.fbq) fbq('track', ev, params || {}, id ? { eventID: id } : undefined); } catch (e) {} }
+
+  // ---------- formulario ----------
+  var f = d.getElementById('solicitud');
+  if (f && f.dataset.api) {
+    var pasos = [].slice.call(f.querySelectorAll('fieldset')), barras = f.querySelectorAll('.barra i'), i = 0;
+    var err = f.querySelector('.err'), atras = f.querySelector('[data-atras]'), sig = f.querySelector('[data-sig]');
+    var cfg = null, desc = { codigo: '', monto: 0 };
+    var elDur = f.querySelector('[data-duraciones]'), elIni = f.querySelector('select[name=start]'), elRes = f.querySelector('[data-resumen]');
+    var elCod = f.querySelector('input[name=code]'), elCodMsg = f.querySelector('[data-codmsg]'), elModo = f.querySelector('[data-modo]');
+    var eleg = d.createElement('p'); eleg.className = 'elegido'; pasos[1].insertBefore(eleg, pasos[1].querySelector('legend').nextSibling);
+    function prog() { var c = f.querySelector('input[name=program]:checked'); return c ? c.value : ''; }
+    function esCamp() { return prog() === 'training_camp'; }
+    function activos() { return pasos.filter(function (p, k) { return k < 3 || esCamp(); }); }
+    function marcarEleg() { var c = f.querySelector('input[name=program]:checked'); eleg.innerHTML = c ? '<span>' + f.dataset.prog + ':</span> <b>' + c.parentNode.querySelector('b').textContent + '</b> <button type="button" class="cambiar">' + f.dataset.cambiar + '</button>' : ''; }
+    eleg.addEventListener('click', function (e) { if (e.target.classList.contains('cambiar')) { i = 0; ver(); } });
+    var q = new URLSearchParams(location.search), pre = q.get('program');
+    if (pre === 'camp') pre = 'training_camp';
+    if (pre) { var r = f.querySelector('input[name=program][value="' + pre + '"]'); if (r) { r.checked = true; i = 1; } }
+    f.querySelectorAll('input[name=program]').forEach(function (r) { r.addEventListener('change', function () { if (i === 0) setTimeout(function () { i = 1; ver(); subir(); }, 260); }); });
+    var top = d.querySelector('.top');
+    function subir() { var y = f.getBoundingClientRect().top + window.scrollY - (top ? top.offsetHeight + top.offsetTop : 0) - 8; window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); }
+    function ver() {
+      var act = activos(); if (i > act.length - 1) i = act.length - 1;
+      pasos.forEach(function (p) { p.classList.toggle('act', p === act[i]); });
+      barras.forEach(function (b, k) { b.classList.toggle('ok', k <= i); b.style.display = k < act.length ? '' : 'none'; });
+      atras.style.visibility = i ? 'visible' : 'hidden';
+      var ult = i === act.length - 1;
+      sig.textContent = !ult ? sig.dataset.txt : (esCamp() ? (cfg && cfg.stripe && cfg.abierto !== false ? sig.dataset.pagar : sig.dataset.fin) : sig.dataset.fin);
+      err.textContent = ''; marcarEleg();
+      if (act[i] === pasos[3]) pintarPago();
+    }
+    // --- paso 4: duración, inicio, código, modo de pago ---
+    function sem() { var c = f.querySelector('input[name=weeks]:checked'); return c ? +c.value : 0; }
+    function modo() { var c = f.querySelector('input[name=paymode]:checked'); return c ? c.value : 'total'; }
+    function total() { return cfg && sem() ? Math.max(0, cfg.precios[sem()] - desc.monto) : 0; }
+    function armarDuraciones() {
+      elDur.innerHTML = [1, 2, 3, 4].map(function (n) {
+        var p = cfg.precios[n]; if (!p) return '';
+        return '<label><input type="radio" name="weeks" value="' + n + '"' + (n === +(q.get('weeks') || 0) ? ' checked' : '') + ' required><b>' + n + ' ' + (n === 1 ? T('week', 'semana') : T('weeks', 'semanas')) + '</b><span>' + usd(p) + '</span>'
+          + (cfg.precios[1] * n - p > 0 ? '<em>' + T('Save ', 'Ahorra ') + usd(cfg.precios[1] * n - p) + '</em>' : '') + '</label>'; }).join('');
+      elDur.querySelectorAll('input').forEach(function (r) { r.addEventListener('change', function () { armarInicios(); if (desc.codigo) validarCodigo(); pintarPago(); }); });
+    }
+    function armarInicios() {
+      var n = sem() || 1, prev = elIni.value;
+      var ok = cfg.inicios.filter(function (x) { return x.max_semanas >= n; });
+      elIni.innerHTML = '<option value="">' + T('Select a start date', 'Elige la fecha de inicio') + '</option>' + ok.map(function (x) {
+        return '<option value="' + x.fecha + '">' + fecha(x.fecha) + ' – ' + fecha(sumaDias(x.fecha, 7 * n), true) + '</option>'; }).join('');
+      if (ok.some(function (x) { return x.fecha === prev; })) elIni.value = prev;
+    }
+    function pintarPago() {
+      if (!cfg) return;
+      var n = sem(), tot = total();
+      var filas = n ? '<div><span>' + n + ' ' + (n === 1 ? T('week', 'semana') : T('weeks', 'semanas')) + (elIni.value ? ' · ' + fecha(elIni.value) : '') + '</span><b>' + usd(cfg.precios[n]) + '</b></div>' : '';
+      if (n && desc.monto) filas += '<div class="dsc"><span>' + T('Discount', 'Descuento') + ' (' + desc.codigo + ')</span><b>−' + usd(desc.monto) + '</b></div>';
+      filas += '<div class="tot"><span>Total</span><b>' + (n ? usd(tot) : '—') + '</b></div>';
+      elRes.innerHTML = filas;
+      var res = Math.min(cfg.reserva, tot), lim = elIni.value ? fecha(sumaDias(elIni.value, -cfg.saldo_dias_antes), true) : '';
+      elModo.querySelector('[data-m=total]').textContent = n ? usd(tot) : '';
+      elModo.querySelector('[data-m=reserva]').textContent = n ? usd(res) : usd(cfg.reserva);
+      elModo.querySelector('[data-m=saldo]').textContent = n ? T('Balance of ', 'Saldo de ') + usd(Math.max(0, tot - res)) + (lim ? T(' due by ', ' antes del ') + lim : T(' paid later with a secure link', ' que se paga después con un enlace seguro')) : '';
+      var resLbl = elModo.querySelector('input[value=reserva]').closest('label'); resLbl.style.display = tot > cfg.reserva ? '' : 'none';
+      if (tot <= cfg.reserva && modo() === 'reserva') elModo.querySelector('input[value=total]').checked = true;
+      f.querySelector('[data-sinstripe]').hidden = !!cfg.stripe;
+      ver2();
+    }
+    function ver2() { var ult = i === activos().length - 1; if (ult && esCamp()) sig.textContent = cfg && cfg.stripe ? sig.dataset.pagar : sig.dataset.fin; }
+    elIni.addEventListener('change', pintarPago);
+    f.querySelectorAll('input[name=paymode]').forEach(function (r) { r.addEventListener('change', pintarPago); });
+    function validarCodigo() {
+      var c = elCod.value.trim().toUpperCase(); elCodMsg.className = 'codmsg';
+      if (!c) { desc = { codigo: '', monto: 0 }; elCodMsg.textContent = ''; pintarPago(); return Promise.resolve(); }
+      elCodMsg.textContent = T('Checking…', 'Validando…');
+      return post({ accion: 'codigo', codigo: c, semanas: sem() || 1 }).then(function (r) {
+        if (r && r.ok && r.valido) { desc = { codigo: c, monto: +r.descuento || 0 }; elCodMsg.className = 'codmsg ok'; elCodMsg.textContent = (r.etiqueta || T('Code applied', 'Código aplicado')) + ': −' + usd(desc.monto); }
+        else { desc = { codigo: '', monto: 0 }; elCodMsg.className = 'codmsg no'; elCodMsg.textContent = (r && r.mensaje) || T('This code is not valid.', 'Este código no es válido.'); }
+        pintarPago();
+      }).catch(function () { desc = { codigo: '', monto: 0 }; elCodMsg.className = 'codmsg no'; elCodMsg.textContent = T('We could not check the code. Try again.', 'No pudimos validar el código. Intenta de nuevo.'); pintarPago(); });
+    }
+    f.querySelector('[data-aplicar]').addEventListener('click', validarCodigo);
+    elCod.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); validarCodigo(); } });
+    // el código llega por enlace (?code=EB27)
+    if (q.get('code')) elCod.value = q.get('code').toUpperCase().slice(0, 20);
+
+    // --- validación por campo ---
+    function edad(iso) { var n = new Date(iso + 'T12:00:00Z'), ref = new Date('2027-07-01T12:00:00Z'); var e = ref.getUTCFullYear() - n.getUTCFullYear(); if (ref.getUTCMonth() < n.getUTCMonth() || (ref.getUTCMonth() === n.getUTCMonth() && ref.getUTCDate() < n.getUTCDate())) e--; return e; }
+    function marca(c, msg) { var l = c.closest('label') || c.parentNode; l.classList.toggle('mal', !!msg); var s = l.querySelector('.cmsg'); if (!s) { s = d.createElement('small'); s.className = 'cmsg'; l.appendChild(s); } s.textContent = msg || ''; }
+    function valida(paso) {
+      var malos = [];
+      paso.querySelectorAll('[required]').forEach(function (c) {
+        var m = '';
+        if (c.type === 'radio') { if (!f.querySelector('input[name=' + c.name + ']:checked')) m = T('Choose an option.', 'Elige una opción.'); if (m && malos.indexOf(c) < 0) malos.push(c); return; }
+        if (c.type === 'checkbox') m = c.checked ? '' : T('Please accept to continue.', 'Acepta para continuar.');
+        else if (!c.value.trim()) m = T('Required.', 'Obligatorio.');
+        else if (c.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.value.trim())) m = T('Enter a valid email.', 'Escribe un correo válido.');
+        else if (c.type === 'tel' && c.value.replace(/\D/g, '').length < 7) m = T('Enter a valid phone number with country code.', 'Escribe un teléfono válido con código de país.');
+        else if (c.name === 'p_dob' && esCamp() && cfg) { var e = edad(c.value); if (!(e >= cfg.edad_min && e <= cfg.edad_max)) m = T('The camp is for players aged ', 'El camp es para jugadores de ') + cfg.edad_min + '–' + cfg.edad_max + T(' (age on July 1, 2027).', ' años (edad al 1 de julio de 2027).'); }
+        marca(c, m); if (m) malos.push(c);
+      });
+      return malos;
+    }
+    f.addEventListener('input', function (e) { var l = e.target.closest('label'); if (l && l.classList.contains('mal')) marca(e.target, ''); });
+    f.addEventListener('change', function (e) { if (e.target.type === 'checkbox' && e.target.checked) marca(e.target, ''); });
+    function limpiaErr() { if (err && err.textContent === f.dataset.err && !f.querySelector('fieldset:not([hidden]) .mal, fieldset:not([hidden]) .cmsg:not(:empty)')) err.textContent = ''; }
+    f.addEventListener('input', function () { setTimeout(limpiaErr, 0); }); f.addEventListener('change', function () { setTimeout(limpiaErr, 0); });
+
+    // --- envío ---
+    var enviando = false;
+    function datos() {
+      var g = function (n) { var c = f.querySelector('[name=' + n + ']'); return c ? c.value.trim() : ''; }, a = atrib();
+      return { accion: 'alta', programa: prog(), semana_inicio: esCamp() ? elIni.value : null, semanas: esCamp() ? sem() : null,
+        jugador: { nombre: g('p_first'), apellido: g('p_last'), nacimiento: g('p_dob'), genero: g('p_gender'), posicion: g('p_pos'), equipo: g('p_team') },
+        tutor: { nombre: g('g_name'), correo: g('g_email'), telefono: g('g_phone'), pais: g('g_country') },
+        comentario: g('msg'), ref: a.ref || '', codigo: esCamp() ? desc.codigo : '',
+        utm: { source: a.utm_source || '', medium: a.utm_medium || '', campaign: a.utm_campaign || '', content: a.utm_content || '', term: a.utm_term || '' },
+        idioma: ES ? 'es' : 'en', acepta_terminos: esCamp() ? f.querySelector('[name=terms]').checked : true, hp: g('website') };
+    }
+    function recibido(r) {
+      f.classList.add('fin');
+      var h = f.querySelector('.hecho'); h.querySelector('[data-num]').textContent = r && r.id ? r.id : '';
+      h.querySelector('[data-num]').parentNode.hidden = !(r && r.id);
+      subir();
+    }
+    function enviar() {
+      if (enviando) return; enviando = true; sig.disabled = true; var txt = sig.textContent; sig.textContent = T('Sending…', 'Enviando…');
+      var fin = function (m) { enviando = false; sig.disabled = false; sig.textContent = txt; if (m) err.textContent = m; };
+      post(datos()).then(function (r) {
+        if (!r || !r.ok) { fin((r && r.mensaje) || T('We could not send the application. Please try again or write to us on WhatsApp.', 'No pudimos enviar la solicitud. Intenta de nuevo o escríbenos por WhatsApp.')); return; }
+        try { var ult = JSON.stringify({ id: r.id, token: r.token }); sessionStorage.setItem('jr_ultima', ult); localStorage.setItem('jr_ultima', ult); } catch (e) {}
+        px('Lead', { content_name: prog(), value: esCamp() ? r.total : 0, currency: 'USD' }, r.id);
+        if (!esCamp() || !r.stripe) { recibido(r); return; }
+        var gr = new URL((d.querySelector('link[data-gracias]') || {}).href || (location.pathname + 'gracias/'), location.href);
+        gr.searchParams.set('id', r.id); gr.searchParams.set('token', r.token);
+        var ok = gr.href + '&cs={CHECKOUT_SESSION_ID}', no = gr.href + '&cancel=1';
+        return post({ accion: 'checkout', id: r.id, token: r.token, modo: modo(), exito_url: ok, cancel_url: no }).then(function (k) {
+          if (k && k.ok && k.url) { location.href = k.url; return; }
+          recibido(r);
+        });
+      }).catch(function () { fin(T('Connection problem. Please try again.', 'Problema de conexión. Intenta de nuevo.')); });
+    }
+    sig.addEventListener('click', function () {
+      var act = activos(), malos = valida(act[i]);
+      if (malos.length) { err.textContent = f.dataset.err; (malos[0].type === 'radio' ? malos[0].parentNode : malos[0]).scrollIntoView({ block: 'center', behavior: 'smooth' }); try { malos[0].focus({ preventScroll: true }); } catch (e) {} return; }
+      if (i < act.length - 1) { i++; ver(); subir(); return; }
+      if (esCamp() && cfg && cfg.abierto === false) { err.textContent = T('Applications are closed at the moment.', 'Las inscripciones están cerradas por ahora.'); return; }
+      enviar();
+    });
+    atras.addEventListener('click', function () { if (i) { i--; ver(); } });
+    // términos (modal)
+    var dlg = d.getElementById('terminos');
+    f.querySelectorAll('[data-terminos]').forEach(function (b) { b.addEventListener('click', function (e) { e.preventDefault(); if (dlg && dlg.showModal) dlg.showModal(); }); });
+    if (dlg) dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.hasAttribute('data-cerrar')) dlg.close(); });
+
+    config().then(function (c) { cfg = c; armarDuraciones(); armarInicios(); if (elCod.value) validarCodigo(); pintarPago(); ver(); });
+    ver();
+  }
+
+  // ---------- página de gracias ----------
+  var g = d.getElementById('gracias');
+  if (g) {
+    var qs = new URLSearchParams(location.search), id = qs.get('id'), tk = qs.get('token');
+    if (!id || !tk) { try { var u = JSON.parse(sessionStorage.getItem('jr_ultima') || localStorage.getItem('jr_ultima') || 'null'); if (u) { id = u.id; tk = u.token; } } catch (e) {} }
+    // url_estable: enlace privado y permanente de la solicitud (sin cs/cancel), para guardarlo y volver a pagar el saldo
+    var estable = id && tk ? location.origin + location.pathname + '?id=' + encodeURIComponent(id) + '&token=' + encodeURIComponent(tk) : '';
+    try { if (estable && location.href !== estable) history.replaceState(null, '', estable); } catch (e) {}
+    var caja = g.querySelector('[data-estado]');
+    function pagarDe(m) {
+      return function (e) {
+        var b = e.currentTarget; b.disabled = true;
+        var base = estable;
+        post({ accion: 'checkout', id: id, token: tk, modo: m, exito_url: base + '&cs={CHECKOUT_SESSION_ID}', cancel_url: base + '&cancel=1' }).then(function (k) {
+          if (k && k.ok && k.url) location.href = k.url; else { b.disabled = false; g.querySelector('.err').textContent = T('Online payment is not available yet. Our team will send you a secure payment link.', 'El pago en línea aún no está disponible. Nuestro equipo te enviará un enlace de pago seguro.'); }
+        }).catch(function () { b.disabled = false; });
+      };
+    }
+    if (!id || !tk) { caja.innerHTML = '<h1>' + T('Application', 'Solicitud') + '</h1><p class="lead">' + T('We could not find your application number. If you just applied, check your email or write to us on WhatsApp.', 'No encontramos el número de tu solicitud. Si acabas de aplicar, revisa tu correo o escríbenos por WhatsApp.') + '</p>'; }
+    else post({ accion: 'estado', id: id, token: tk }).then(function (r) {
+      if (!r || !r.ok) throw new Error('estado');
+      var cancel = qs.get('cancel') === '1' && r.estado_pago === 'sin_pago';
+      var tit = r.estado_pago === 'pagado' ? T("You're in!", '¡Estás dentro!') : r.estado_pago === 'reserva' ? T('Spot reserved', 'Cupo reservado') : cancel ? T('Payment not completed', 'Pago no completado') : T('Application received', 'Solicitud recibida');
+      var sub = r.estado_pago === 'pagado' ? T('Payment received in full. Welcome to the Juventus Residency Summer Camp.', 'Pago completo recibido. Bienvenido al Summer Camp de Juventus Residency.')
+        : r.estado_pago === 'reserva' ? T('Your reservation is confirmed. The balance can be paid any time before the deadline with the button below.', 'Tu reserva está confirmada. El saldo se puede pagar cuando quieras antes de la fecha límite con el botón de abajo.')
+        : cancel ? T('The payment was not completed and nothing was charged. You can try again now.', 'El pago no se completó y no se cobró nada. Puedes intentarlo de nuevo ahora.')
+        : T('Thank you. Our team will contact the family with the next steps.', 'Gracias. Nuestro equipo contactará a la familia con los próximos pasos.');
+      var filas = [[T('Application', 'Solicitud'), r.codigo || id], [T('Player', 'Jugador'), r.jugador || '—']];
+      if (r.semana_inicio) filas.push([T('Dates', 'Fechas'), fecha(r.semana_inicio) + ' – ' + fecha(sumaDias(r.semana_inicio, 7 * (r.semanas || 1)), true) + ' · ' + r.semanas + ' ' + (r.semanas === 1 ? T('week', 'semana') : T('weeks', 'semanas'))]);
+      if (r.total) { filas.push(['Total', usd(r.total)], [T('Paid', 'Pagado'), usd(r.pagado)]); if (r.saldo > 0) filas.push([T('Balance', 'Saldo'), usd(r.saldo)]); }
+      caja.innerHTML = '<span class="ojo">' + (r.estado_pago === 'sin_pago' ? 'Summer Camp 2027' : T('Payment confirmed', 'Pago confirmado')) + '</span><h1>' + tit + '</h1><p class="lead">' + sub + '</p>'
+        + '<dl class="sc-dl">' + filas.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl><div class="acc" data-botones></div>'
+        + '<div class="sc-link"><p>' + T('This is your private link to check the status and pay the balance. Save it.', 'Este es tu enlace privado para ver el estado y pagar el saldo. Guárdalo.') + '</p><div><input type="text" readonly value="' + estable + '" aria-label="' + T('Private link', 'Enlace privado') + '"><button type="button" class="btn lin" data-copiar>' + T('Copy link', 'Copiar enlace') + '</button></div></div>';
+      var cp = caja.querySelector('[data-copiar]'); if (cp) cp.addEventListener('click', function () { var i = caja.querySelector('.sc-link input'); i.select(); try { (navigator.clipboard ? navigator.clipboard.writeText(estable) : Promise.reject()).catch(function () { d.execCommand('copy'); }); } catch (e) {} cp.textContent = T('Copied', 'Copiado'); });
+      var bot = caja.querySelector('[data-botones]');
+      function boton(txt, m, cls) { var b = d.createElement('button'); b.type = 'button'; b.className = 'btn ' + (cls || ''); b.textContent = txt; b.addEventListener('click', pagarDe(m)); bot.appendChild(b); }
+      if (r.puede_pagar_saldo && r.saldo > 0) boton(T('Pay balance ', 'Pagar saldo ') + usd(r.saldo), 'saldo');
+      if (r.estado_pago === 'sin_pago' && r.total && r.stripe !== false) { boton(T('Pay in full ', 'Pagar todo ') + usd(r.total), 'total'); config().then(function (c) { if (r.total > c.reserva) boton(T('Reserve with ', 'Reservar con ') + usd(c.reserva), 'reserva', 'lin'); }); }
+      if (r.estado_pago !== 'sin_pago') {
+        var clave = 'jr_px_' + (r.codigo || id) + '_' + r.pagado;
+        try { if (!sessionStorage.getItem(clave)) { px('Purchase', { value: r.pagado, currency: 'USD', content_name: 'Summer Camp 2027' }, (r.codigo || id) + '-' + r.pagado); sessionStorage.setItem(clave, '1'); } } catch (e) {}
+      }
+    }).catch(function () { caja.innerHTML = '<h1>' + T('Application received', 'Solicitud recibida') + '</h1><p class="lead">' + T('We could not load the payment status right now. Please refresh in a minute; if you paid, you will also receive a receipt by email.', 'No pudimos cargar el estado del pago ahora. Actualiza en un minuto; si pagaste, también recibirás el recibo por correo.') + '</p>'; });
+  }
+})();
