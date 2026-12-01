@@ -149,6 +149,9 @@ footer h4{color:#b4b4b4}
 .elegido{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:10px 0 4px;font-size:15px;color:#d4d4d4}
 .elegido:empty{display:none}
 .elegido b{color:#fff}
+.elegido .precio-eleg{flex-basis:100%;margin-top:2px;font-size:14.5px;color:#cfcfcf}
+.elegido .precio-eleg b{color:#ff5a78}
+.ayuda-nac{display:block;margin-top:7px;font-size:13px;line-height:1.4;color:#bdbdbd;letter-spacing:0;text-transform:none;font-weight:400}
 .elegido .cambiar{background:none;border:0;color:#fff;font:600 14px/1 Inter,sans-serif;text-decoration:underline;text-underline-offset:3px;padding:12px 6px;min-height:44px;cursor:pointer}
 /* ronda 4c: la palabra roja del título y las tarjetas de programa pasan AA también en los cuadros más claros del video */
 @media (max-width:760px){

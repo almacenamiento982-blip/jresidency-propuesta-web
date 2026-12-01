@@ -72,7 +72,32 @@
     function prog() { var c = f.querySelector('input[name=program]:checked'); return c ? c.value : ''; }
     function esCamp() { return prog() === 'training_camp'; }
     function activos() { return pasos.filter(function (p, k) { return k < 3 || esCamp(); }); }
-    function marcarEleg() { var c = f.querySelector('input[name=program]:checked'); eleg.innerHTML = c ? '<span>' + f.dataset.prog + ':</span> <b>' + c.parentNode.querySelector('b').textContent + '</b> <button type="button" class="cambiar">' + f.dataset.cambiar + '</button>' : ''; }
+    function marcarEleg() {
+      var c = f.querySelector('input[name=program]:checked');
+      eleg.innerHTML = c ? '<span>' + f.dataset.prog + ':</span> <b>' + c.parentNode.querySelector('b').textContent + '</b> <button type="button" class="cambiar">' + f.dataset.cambiar + '</button>' : '';
+      // 01-12 (David): quien entra directo desde la landing ve el precio desde el paso 2 (no solo en el paso 1)
+      if (c && esCamp()) {
+        var k = cfg || RESPALDO, p = k.precios, s = +(new URLSearchParams(location.search).get('weeks')) || 0, linea;
+        if (s && p[s]) linea = s + ' ' + (s === 1 ? T('week', 'semana') : T('weeks', 'semanas')) + ': <b>' + usd(p[s]) + '</b>';
+        else linea = T('From ', 'Desde ') + '<b>' + usd(p[1]) + '</b> ' + T('(1 week) · up to 4 weeks', '(1 semana) · hasta 4 semanas');
+        if (k.reserva) linea += ' · ' + T('or reserve with ', 'o reserva con ') + '<b>' + usd(k.reserva) + '</b>';
+        eleg.insertAdjacentHTML('beforeend', '<span class="precio-eleg">' + linea + '</span>');
+      }
+    }
+    // 01-12 (David): rango de fechas de nacimiento válido visible desde antes de escribir, y el calendario limitado a ese rango
+    function rangoNac() {
+      var k = cfg || RESPALDO, el = f.querySelector('[name=p_dob]'); if (!el) return;
+      var ref = new Date('2027-07-01T12:00:00Z');
+      var desde = new Date(Date.UTC(ref.getUTCFullYear() - k.edad_max - 1, ref.getUTCMonth(), ref.getUTCDate() + 1));
+      var hasta = new Date(Date.UTC(ref.getUTCFullYear() - k.edad_min, ref.getUTCMonth(), ref.getUTCDate()));
+      var iso = function (x) { return x.toISOString().slice(0, 10); };
+      var larga = function (x) { return x.toLocaleDateString(ES ? 'es' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); };
+      var ayuda = f.querySelector('.ayuda-nac');
+      if (!esCamp()) { el.removeAttribute('min'); el.removeAttribute('max'); if (ayuda) ayuda.remove(); return; }
+      el.min = iso(desde); el.max = iso(hasta);
+      if (!ayuda) { ayuda = d.createElement('small'); ayuda.className = 'ayuda-nac'; el.insertAdjacentElement('afterend', ayuda); }
+      ayuda.textContent = T('Born between ', 'Nacidos entre el ') + larga(desde) + T(' and ', ' y el ') + larga(hasta) + ' (' + k.edad_min + '–' + k.edad_max + T(' years old on July 1, 2027)', ' años al 1 de julio de 2027)');
+    }
     eleg.addEventListener('click', function (e) { if (e.target.classList.contains('cambiar')) { i = 0; ver(); } });
     var q = new URLSearchParams(location.search), pre = q.get('program');
     if (pre === 'camp') pre = 'training_camp';
@@ -87,7 +112,7 @@
       atras.style.visibility = i ? 'visible' : 'hidden';
       var ult = i === act.length - 1;
       sig.textContent = !ult ? sig.dataset.txt : (esCamp() ? (cfg && cfg.stripe && cfg.abierto !== false ? sig.dataset.pagar : sig.dataset.fin) : sig.dataset.fin);
-      err.textContent = ''; marcarEleg();
+      err.textContent = ''; marcarEleg(); rangoNac();
       if (act[i] === pasos[3]) pintarPago();
     }
     // --- paso 4: duración, inicio, código, modo de pago ---
