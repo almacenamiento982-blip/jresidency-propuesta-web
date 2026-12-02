@@ -264,3 +264,34 @@ td a.enl{display:inline-flex;align-items:center;min-height:44px}
 .btn-x{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;padding:8px 12px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:40px}
 .btn-x:hover{border-color:#ff9b9b;color:#ff9b9b}
 .herm [data-hotras][hidden]{display:none}
+
+/* 02-12 (David): Apply en PC — la columna izquierda queda fija y del alto de la pantalla (título, pasos y la foto llenando el resto), al lado del formulario */
+.apl-izq{grid-area:izq}
+@media (max-width:900px){ .apl-izq{display:contents} }
+@media (min-width:901px){
+  .apl-sec .apl{grid-template-areas:"izq form"}
+  .apl-izq{position:sticky;top:calc(var(--h) + 16px);height:calc(100vh - var(--h) - 40px);min-height:600px;display:flex;flex-direction:column;gap:clamp(14px,2.4vh,26px)}
+  .apl-izq .apl-h{font-size:clamp(44px,4.4vw,76px);line-height:.95}
+  .apl-izq .apl-lead{font-size:17px;margin-top:10px}
+  .apl-izq .pasos-t{font-size:clamp(22px,1.9vw,28px);margin:0 0 10px}
+  .apl-izq .pasos{gap:12px}
+  .apl-izq .pasos li{font-size:15px;line-height:1.45}
+  .apl-izq .apl-f{flex:1 1 auto;min-height:200px;display:flex;flex-direction:column}
+  .apl-izq .apl-f .fundido{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;width:100%}
+  .apl-izq .apl-f .fundido .foto.grupo{flex:1 1 auto;width:100%;min-height:0;height:auto;aspect-ratio:auto;-webkit-mask-image:none;mask-image:none;position:relative;overflow:hidden}
+  .apl-izq .apl-f .fundido .foto.grupo picture,.apl-izq .apl-f .fundido .foto.grupo img{position:absolute;inset:0}
+  .apl-izq .apl-f figcaption{flex:none;padding-top:12px}
+  .apl-izq .apl-f figcaption b{font-size:clamp(22px,2vw,30px)}
+  .apl-izq .apl-f .fundido .foto.grupo img{width:100%;height:100%;object-fit:cover;object-position:50% 45%}
+  .apl-izq .apl-f .fundido .foto.campus{display:none}
+}
+@media (min-width:901px) and (max-height:700px){ .apl-izq{position:static;height:auto;min-height:0} .apl-izq .apl-f{flex:none;height:320px} }
+@media (min-width:901px){ .apl-izq .apl-f figcaption{display:none} }
+@media (min-width:901px) and (max-height:860px){
+  .apl-izq{gap:12px}
+  .apl-izq .apl-h{font-size:clamp(40px,3.6vw,58px)}
+  .apl-izq .apl-lead{display:none}
+  .apl-izq .pasos-t{margin-bottom:6px}
+  .apl-izq .pasos{gap:8px}
+  .apl-izq .pasos li{font-size:14px;line-height:1.35}
+}
