@@ -236,3 +236,7 @@ td a.enl{display:inline-flex;align-items:center;min-height:44px}
 .sc-dl dd{overflow-wrap:anywhere;text-align:right}
 .solo-datos .btn{background:transparent;color:#fff;border:1.5px solid var(--oro);}
 .solo-datos .btn:hover,.solo-datos .btn:focus-visible{background:var(--oro);color:#111}
+
+/* 01-12 · condiciones de inscripción */
+.legal ol.cond{padding-left:22px;margin:0 0 18px}.legal ol.cond li{margin:0 0 10px;line-height:1.6}
+.legal .borrador{display:inline-block;background:rgba(201,163,78,.14);border:1px solid rgba(201,163,78,.5);color:#e9d39a;border-radius:6px;padding:6px 12px;font-size:14px;margin:0 0 18px}
