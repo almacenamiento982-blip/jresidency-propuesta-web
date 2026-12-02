@@ -215,3 +215,24 @@ td a.enl{display:inline-flex;align-items:center;min-height:44px}
 /* 01-12 reunión: tercera opción de pago "Hablar primero con el equipo" */
 .form .modo label>span{display:block;font-weight:700;color:#fff;font-size:18px;margin-top:2px}
 @media (min-width:641px){.form .modo label:last-child{grid-column:1/-1}}
+
+/* 01-12 · plan de cuotas (paso 4 y página de gracias) y "Solo dejar mis datos" */
+.cuotas-lst{margin:12px 0 4px;padding:14px 16px;border:1px solid rgba(201,163,78,.45);border-radius:10px;background:rgba(201,163,78,.07)}
+.cuotas-lst p{margin:0 0 8px;font-weight:700;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--oro,#C9A34E)}
+.cuotas-lst ol{list-style:none;margin:0;padding:0}
+.cuotas-lst li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px solid rgba(255,255,255,.1);font-size:15px}
+.cuotas-lst li:first-child{border-top:0}
+.cuotas-lst li em{font-style:normal;font-size:13px;opacity:.8;margin-left:auto}
+.cuotas-lst li.pagada em{color:#7fd49a;opacity:1}.cuotas-lst li.fallida em{color:#ff9b9b;opacity:1}
+.cuotas-lst small{display:block;margin-top:8px;font-size:13px;opacity:.8;line-height:1.45}
+.cuotas-lst.gr{margin:18px 0 6px;text-align:left}
+.solo-datos{margin-top:22px;padding:16px;border:1px dashed rgba(255,255,255,.28);border-radius:10px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.solo-datos p{margin:0;flex:1 1 260px;font-size:15px;line-height:1.5}
+.solo-datos .btn{flex:none;min-height:44px}
+/* 01-12 · página de gracias en celular: la grilla y el enlace privado no deben ensanchar la página */
+.g2>*{min-width:0}
+.sc-link div{flex-wrap:wrap}
+.sc-link input{min-width:0;flex:1 1 180px;width:100%}
+.sc-dl dd{overflow-wrap:anywhere;text-align:right}
+.solo-datos .btn{background:transparent;color:#fff;border:1.5px solid var(--oro);}
+.solo-datos .btn:hover,.solo-datos .btn:focus-visible{background:var(--oro);color:#111}

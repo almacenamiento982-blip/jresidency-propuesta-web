@@ -11,7 +11,8 @@
   var RESPALDO = { ok: true, abierto: true, moneda: 'USD', precios: { 1: 2700, 2: 4900, 3: 6600, 4: 8000 }, reserva: 500, saldo_dias_antes: 45,
     inicios: ['2027-06-07', '2027-06-14', '2027-06-21', '2027-06-28', '2027-07-05', '2027-07-12', '2027-07-19', '2027-07-26'].map(function (f) {
       var fin = new Date('2027-08-02T12:00:00Z'), ini = new Date(f + 'T12:00:00Z'); return { fecha: f, max_semanas: Math.max(0, Math.min(4, Math.floor((fin - ini) / 6048e5))) }; }),
-    edad_min: 12, edad_max: 19, anio_desde: 2008, anio_hasta: 2015, por_confirmar: false, stripe: false, respaldo: true };
+    edad_min: 12, edad_max: 19, anio_desde: 2008, anio_hasta: 2015, por_confirmar: false, stripe: false, respaldo: true,
+    cuotas: { fechas: ['2027-01-15', '2027-02-15', '2027-03-15', '2027-04-15', '2027-05-15'], dias_min: 7, aviso_dias: 3 } };
 
   function post(datos) {
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) })
@@ -26,6 +27,16 @@
     return cfgP;
   }
   var usd = function (n) { return '$' + Math.round(+n || 0).toLocaleString('en-US'); };
+  var usd2 = function (n) { n = +n || 0; return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+  // 01-12: plan de cuotas (igual que el servidor: fechas al menos dias_min después de hoy; saldo en partes iguales, la última absorbe los centavos)
+  function hoyISO() { var x = new Date(); return new Date(x.getTime() - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+  function planCuotas(c, tot) {
+    var q = c && c.cuotas; if (!q || !q.fechas) return [];
+    var lim = sumaDias(hoyISO(), q.dias_min == null ? 7 : q.dias_min), f = q.fechas.filter(function (x) { return x >= lim; }).sort();
+    var saldo = Math.round((tot - Math.min(c.reserva, tot)) * 100) / 100; if (!f.length || saldo <= 0) return [];
+    var base = Math.floor(saldo / f.length * 100) / 100;
+    return f.map(function (x, k) { return { n: k + 1, fecha: x, monto: k === f.length - 1 ? Math.round((saldo - base * (f.length - 1)) * 100) / 100 : base }; });
+  }
   var MES = ES ? ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'] : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function fecha(iso, conAnio) { var p = iso.split('-'); var s = ES ? (+p[2]) + ' ' + MES[+p[1] - 1] : MES[+p[1] - 1] + ' ' + (+p[2]); return conAnio ? s + (ES ? ' de ' : ', ') + p[0] : s; }
   function sumaDias(iso, n) { var x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
@@ -112,7 +123,8 @@
     }
     // --- paso 4: duración, inicio, código, modo de pago ---
     function sem() { var c = f.querySelector('input[name=weeks]:checked'); return c ? +c.value : 0; }
-    function modo() { var c = f.querySelector('input[name=paymode]:checked'); return c ? c.value : 'total'; }
+    var soloDatos = false;   // 01-12 (David): botón "Solo dejar mis datos" (sin pago)
+    function modo() { if (soloDatos) return 'contacto'; var c = f.querySelector('input[name=paymode]:checked'); return c ? c.value : 'total'; }
     function total() { return cfg && sem() ? Math.max(0, cfg.precios[sem()] - desc.monto) : 0; }
     function armarDuraciones() {
       elDur.innerHTML = [1, 2, 3, 4].map(function (n) {
@@ -134,16 +146,18 @@
       var filas = n ? '<div><span>' + n + ' ' + (n === 1 ? T('week', 'semana') : T('weeks', 'semanas')) + (elIni.value ? ' · ' + fecha(elIni.value) : '') + '</span><b>' + usd(cfg.precios[n]) + '</b></div>' : '';
       if (n && desc.monto) filas += '<div class="dsc"><span>' + T('Discount', 'Descuento') + ' (' + desc.codigo + ')</span><b>−' + usd(desc.monto) + '</b></div>';
       filas += '<div class="tot"><span>Total</span><b>' + (n ? usd(tot) : '—') + '</b></div>';
-      var res = Math.min(cfg.reserva, tot), lim = elIni.value ? fecha(sumaDias(elIni.value, -cfg.saldo_dias_antes), true) : '';
-      if (n && modo() === 'contacto') filas += '<div class="hoy"><span>' + T('Pay today', 'Pagas hoy') + '</span><b>' + usd(0) + '</b></div><div class="sal"><span>' + T('Our team contacts you before any payment', 'Nuestro equipo te contacta antes de cualquier pago') + '</span></div>';
-      // 01-12: con reserva, el resumen dice cuánto se paga hoy y cuánto queda de saldo
-      if (n && modo() === 'reserva' && tot > cfg.reserva) filas += '<div class="hoy"><span>' + T('Pay today', 'Pagas hoy') + '</span><b>' + usd(res) + '</b></div><div class="sal"><span>' + T('Balance', 'Saldo') + (lim ? T(' (due by ', ' (antes del ') + lim + ')' : '') + '</span><b>' + usd(tot - res) + '</b></div>';
+      var res = Math.min(cfg.reserva, tot), pc = n ? planCuotas(cfg, tot) : planCuotas(cfg, cfg.precios[1] || 0);
+      // 01-12: reserva + cuotas — hoy la reserva; el saldo en cuotas iguales en fechas fijas, cobradas con la tarjeta guardada
+      if (n && modo() === 'cuotas' && pc.length) filas += '<div class="hoy"><span>' + T('Pay today', 'Pagas hoy') + '</span><b>' + usd(res) + '</b></div><div class="sal"><span>' + pc.length + ' ' + T(pc.length === 1 ? 'installment' : 'installments', pc.length === 1 ? 'cuota' : 'cuotas') + ' (' + fecha(pc[0].fecha) + (pc.length > 1 ? ' – ' + fecha(pc[pc.length - 1].fecha) : '') + ')</span><b>' + usd2(tot - res) + '</b></div>';
       elRes.innerHTML = filas;
       elModo.querySelector('[data-m=total]').textContent = n ? usd(tot) : '';
-      elModo.querySelector('[data-m=reserva]').textContent = n ? usd(res) : usd(cfg.reserva);
-      elModo.querySelector('[data-m=saldo]').textContent = n ? T('Balance of ', 'Saldo de ') + usd(Math.max(0, tot - res)) + (lim ? T(' due by ', ' antes del ') + lim : T(' paid later with a secure link', ' que se paga después con un enlace seguro')) : '';
-      var resLbl = elModo.querySelector('input[value=reserva]').closest('label'); resLbl.style.display = tot > cfg.reserva ? '' : 'none';
-      if (tot <= cfg.reserva && modo() === 'reserva') elModo.querySelector('input[value=total]').checked = true;
+      elModo.querySelector('[data-m=reserva]').textContent = usd(res || cfg.reserva) + T(' today', ' hoy');
+      elModo.querySelector('[data-m=cuotas]').textContent = pc.length ? (n ? pc.length + ' ' + T('monthly installments of ', 'cuotas mensuales de ') + usd2(pc[0].monto) : T('The balance in monthly installments', 'El saldo en cuotas mensuales')) + T(', charged automatically to your card on the 15th (', ', cobradas de forma automática con tu tarjeta el día 15 (') + fecha(pc[0].fecha) + (pc.length > 1 ? ' – ' + fecha(pc[pc.length - 1].fecha) : '') + T('). You can pay early at any time.', '). Puedes adelantar cuando quieras.') : '';
+      var cuoLbl = elModo.querySelector('input[value=cuotas]').closest('label'), hayCuotas = pc.length > 0 && (!n || tot > cfg.reserva);
+      cuoLbl.style.display = hayCuotas ? '' : 'none';
+      if (!hayCuotas && modo() === 'cuotas') elModo.querySelector('input[value=total]').checked = true;
+      var lst = f.querySelector('[data-cuotas]');
+      if (lst) { lst.hidden = !(n && modo() === 'cuotas' && pc.length); lst.innerHTML = lst.hidden ? '' : '<p>' + T('Your schedule', 'Tu calendario') + '</p><ol><li><span>' + T('Today · deposit', 'Hoy · reserva') + '</span><b>' + usd2(res) + '</b></li>' + pc.map(function (c) { return '<li><span>' + fecha(c.fecha, true) + '</span><b>' + usd2(c.monto) + '</b></li>'; }).join('') + '</ol><small>' + T('By paying the deposit you authorize these automatic charges to the same card. We remind you before each one.', 'Al pagar la reserva autorizas estos cobros automáticos a la misma tarjeta. Te avisamos antes de cada uno.') + '</small>'; }
       f.querySelector('[data-sinstripe]').hidden = !!cfg.stripe;
       ver2();
     }
@@ -225,7 +239,8 @@
       return { accion: 'alta', programa: prog(), semana_inicio: esCamp() ? elIni.value : null, semanas: esCamp() ? sem() : null,
         jugador: { nombre: g('p_first'), apellido: g('p_last'), nacimiento: g('p_dob'), genero: g('p_gender'), posicion: g('p_pos'), equipo: g('p_team') },
         tutor: { nombre: g('g_name'), correo: g('g_email'), telefono: telefono(), pais: g('g_country') },
-        comentario: (esCamp() && modo() === 'contacto' ? T('[Wants to talk to the team before paying] ', '[Quiere hablar con el equipo antes de pagar] ') : '') + g('msg'), ref: a.ref || '', codigo: esCamp() ? desc.codigo : '',
+        comentario: (esCamp() && modo() === 'contacto' ? T('[Left only their details: wants to talk to the team / pay later] ', '[Solo dejó sus datos: quiere hablar con el equipo o pagar después] ') : '') + g('msg'), ref: a.ref || '', codigo: esCamp() ? desc.codigo : '',
+        plan: esCamp() ? modo() : null,
         utm: { source: a.utm_source || '', medium: a.utm_medium || '', campaign: a.utm_campaign || '', content: a.utm_content || '', term: a.utm_term || '' },
         idioma: ES ? 'es' : 'en', acepta_terminos: esCamp() ? f.querySelector('[name=terms]').checked : true, hp: g('website'),
         id: bor ? bor.id : undefined, token: bor ? bor.token : undefined };
@@ -238,7 +253,7 @@
     }
     function enviar() {
       if (enviando) return; enviando = true; sig.disabled = true; var txt = sig.textContent; sig.textContent = T('Sending…', 'Enviando…');
-      var fin = function (m) { enviando = false; sig.disabled = false; sig.textContent = txt; if (m) err.textContent = m; };
+      var fin = function (m) { enviando = false; sig.disabled = false; sig.textContent = txt; soloDatos = false; if (m) err.textContent = m; };
       post(datos()).then(function (r) {
         if (!r || !r.ok) { fin((r && r.mensaje) || T('We could not send the application. Please try again or write to us on WhatsApp.', 'No pudimos enviar la solicitud. Intenta de nuevo o escríbenos por WhatsApp.')); return; }
         try { var ult = JSON.stringify({ id: r.id, token: r.token }); sessionStorage.setItem('jr_ultima', ult); localStorage.setItem('jr_ultima', ult); localStorage.removeItem(BOR); } catch (e) {}
@@ -263,6 +278,14 @@
       enviar();
     });
     atras.addEventListener('click', function () { if (i) { i--; ver(); } });
+    // 01-12 (David): "Solo dejar mis datos" — envía sin pago (no exige fechas ni términos); el equipo contacta a la familia
+    var bSolo = f.querySelector('[data-solodatos]');
+    if (bSolo) bSolo.addEventListener('click', function () {
+      if (enviando) return;
+      var malos = []; activos().slice(0, 3).forEach(function (p) { malos = malos.concat(valida(p)); });
+      if (malos.length) { err.textContent = f.dataset.err; return; }
+      soloDatos = true; err.textContent = ''; enviar();
+    });
     // términos (modal)
     var dlg = d.getElementById('terminos');
     f.querySelectorAll('[data-terminos]').forEach(function (b) { b.addEventListener('click', function (e) { e.preventDefault(); if (dlg && dlg.showModal) dlg.showModal(); }); });
@@ -296,6 +319,7 @@
       var cancel = qs.get('cancel') === '1' && r.estado_pago === 'sin_pago';
       var tit = r.estado_pago === 'pagado' ? T("You're in!", '¡Estás dentro!') : r.estado_pago === 'reserva' ? T('Spot reserved', 'Cupo reservado') : cancel ? T('Payment not completed', 'Pago no completado') : T('Application received', 'Solicitud recibida');
       var sub = r.estado_pago === 'pagado' ? T('Payment received in full. Welcome to the Juventus Residency Summer Camp.', 'Pago completo recibido. Bienvenido al Summer Camp de Juventus Residency.')
+        : r.estado_pago === 'reserva' && r.plan === 'cuotas' && r.cuotas && r.cuotas.length ? T('Your spot is reserved. The balance is charged automatically to your card on the dates below; we remind you before each charge. You can pay early at any time.', 'Tu cupo está reservado. El saldo se cobra de forma automática con tu tarjeta en las fechas de abajo; te avisamos antes de cada cobro. Puedes adelantar cuando quieras.')
         : r.estado_pago === 'reserva' ? T('Your reservation is confirmed. The balance can be paid any time before the deadline with the button below.', 'Tu reserva está confirmada. El saldo se puede pagar cuando quieras antes de la fecha límite con el botón de abajo.')
         : cancel ? T('The payment was not completed and nothing was charged. You can try again now.', 'El pago no se completó y no se cobró nada. Puedes intentarlo de nuevo ahora.')
         : T('Thank you. Our team will contact the family with the next steps.', 'Gracias. Nuestro equipo contactará a la familia con los próximos pasos.');
@@ -303,13 +327,18 @@
       if (r.semana_inicio) filas.push([T('Dates', 'Fechas'), fecha(r.semana_inicio) + ' – ' + fecha(sumaDias(r.semana_inicio, 7 * (r.semanas || 1)), true) + ' · ' + r.semanas + ' ' + (r.semanas === 1 ? T('week', 'semana') : T('weeks', 'semanas'))]);
       if (r.total) { filas.push(['Total', usd(r.total)], [T('Paid', 'Pagado'), usd(r.pagado)]); if (r.saldo > 0) filas.push([T('Balance', 'Saldo'), usd(r.saldo)]); }
       caja.innerHTML = '<span class="ojo">' + (r.estado_pago === 'sin_pago' ? 'Summer Camp 2027' : T('Payment confirmed', 'Pago confirmado')) + '</span><h1>' + tit + '</h1><p class="lead">' + sub + '</p>'
-        + '<dl class="sc-dl">' + filas.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl><div class="acc" data-botones></div>'
+        + '<dl class="sc-dl">' + filas.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>'
+        + (r.cuotas && r.cuotas.length ? '<div class="cuotas-lst gr"><p>' + T('Installment plan', 'Plan de cuotas') + (r.tarjeta ? ' · ' + T('card ', 'tarjeta ') + r.tarjeta : '') + '</p><ol>' + r.cuotas.map(function (c) {
+            var est = c.estado === 'pagada' ? T('Paid', 'Pagada') : c.estado === 'fallida' ? T('Not charged', 'No se cobró') + (c.proximo_intento ? T(' · retry ', ' · reintento ') + fecha(c.proximo_intento) : '') : T('Scheduled', 'Programada');
+            return '<li class="' + c.estado + '"><span>' + c.n + ' · ' + fecha(c.fecha, true) + '</span><em>' + est + '</em><b>' + usd2(c.monto) + '</b></li>'; }).join('') + '</ol></div>' : '')
+        + '<div class="acc" data-botones></div>'
         + '<div class="sc-link"><p>' + T('This is your private link to check the status and pay the balance. Save it.', 'Este es tu enlace privado para ver el estado y pagar el saldo. Guárdalo.') + '</p><div><input type="text" readonly value="' + estable + '" aria-label="' + T('Private link', 'Enlace privado') + '"><button type="button" class="btn lin" data-copiar>' + T('Copy link', 'Copiar enlace') + '</button></div></div>';
       var cp = caja.querySelector('[data-copiar]'); if (cp) cp.addEventListener('click', function () { var i = caja.querySelector('.sc-link input'); i.select(); try { (navigator.clipboard ? navigator.clipboard.writeText(estable) : Promise.reject()).catch(function () { d.execCommand('copy'); }); } catch (e) {} cp.textContent = T('Copied', 'Copiado'); });
       var bot = caja.querySelector('[data-botones]');
       function boton(txt, m, cls) { var b = d.createElement('button'); b.type = 'button'; b.className = 'btn ' + (cls || ''); b.textContent = txt; b.addEventListener('click', pagarDe(m)); bot.appendChild(b); }
-      if (r.puede_pagar_saldo && r.saldo > 0) boton(T('Pay balance ', 'Pagar saldo ') + usd(r.saldo), 'saldo');
-      if (r.estado_pago === 'sin_pago' && r.total && r.stripe !== false) { boton(T('Pay in full ', 'Pagar todo ') + usd(r.total), 'total'); config().then(function (c) { if (r.total > c.reserva) boton(T('Reserve with ', 'Reservar con ') + usd(c.reserva), 'reserva', 'lin'); }); }
+      if (r.puede_pagar_cuota && r.proxima_cuota) boton(T('Pay installment ', 'Pagar ahora la cuota ') + r.proxima_cuota.n + ' · ' + usd2(r.proxima_cuota.monto), 'cuota');
+      if (r.puede_pagar_saldo && r.saldo > 0) boton((r.cuotas && r.cuotas.length ? T('Pay the full balance ', 'Pagar todo el saldo ') : T('Pay balance ', 'Pagar saldo ')) + usd2(r.saldo), 'saldo', r.puede_pagar_cuota ? 'lin' : '');
+      if (r.estado_pago === 'sin_pago' && r.total && r.stripe !== false) { boton(T('Pay in full ', 'Pagar todo ') + usd(r.total), 'total'); config().then(function (c) { if (r.total > c.reserva && planCuotas(c, r.total).length) boton(T('Deposit + installments · ', 'Reserva + cuotas · ') + usd(c.reserva) + T(' today', ' hoy'), 'cuotas', 'lin'); }); }
       if (r.estado_pago !== 'sin_pago') {
         var clave = 'jr_px_' + (r.codigo || id) + '_' + r.pagado;
         try { if (!sessionStorage.getItem(clave)) { px('Purchase', { value: r.pagado, currency: 'USD', content_name: 'Summer Camp 2027' }, (r.codigo || id) + '-' + r.pagado); sessionStorage.setItem(clave, '1'); } } catch (e) {}
