@@ -295,6 +295,52 @@
     ver();
   }
 
+  // ---------- 01-12: ficha del jugador ----------
+  var fi = d.getElementById('ficha');
+  if (fi) (function () {
+    var qs = new URLSearchParams(location.search), id = qs.get('id'), tk = qs.get('token');
+    if (!id || !tk) { try { var u = JSON.parse(localStorage.getItem('jr_ultima') || 'null'); if (u) { id = u.id; tk = u.token; } } catch (e) {} }
+    var F = d.querySelector('[data-fi-form]'), est = fi.querySelector('[data-fi-estado]'), quien = fi.querySelector('[data-fi-quien]'), hecho = d.querySelector('[data-fi-hecho]');
+    var guard = F.querySelector('[data-fi-guardado]'), err = F.querySelector('.err'), fin = null, tm = null, ocupado = false;
+    var volver = d.querySelector('[data-fi-hecho] a[href="../gracias/"]'); if (volver && id && tk) volver.href = '../gracias/?id=' + encodeURIComponent(id) + '&token=' + encodeURIComponent(tk);
+    function datos() { var o = {}; F.querySelectorAll('input[name],select[name],textarea[name]').forEach(function (e) { o[e.name] = e.type === 'checkbox' ? e.checked : e.value.trim(); }); return o; }
+    function marca(e, mal) { var l = e.closest('label'); if (l) l.classList.toggle('mal', !!mal); }
+    function hora() { return new Date().toLocaleTimeString(ES ? 'es' : 'en-US', { hour: 'numeric', minute: '2-digit' }); }
+    function aviso(v) { var a = F.querySelector('[data-fi-pasaporte]'); if (!a) return; var x = F.querySelector('[name=pasaporte_vence]').value; a.hidden = !(x && fin && x < sumaDias(fin, 90)); }
+    function guardar(completa) {
+      if (ocupado) return Promise.resolve(null); ocupado = true; if (!completa) guard.textContent = T('Saving…', 'Guardando…');
+      return post({ accion: 'ficha_guardar', id: id, token: tk, datos: datos(), completa: !!completa }).then(function (r) {
+        ocupado = false;
+        if (r && r.ok) { guard.textContent = T('Saved automatically · ', 'Guardado automáticamente · ') + hora(); return r; }
+        if (r && r.error === 'faltan') return r;
+        guard.textContent = T('Could not save. Check your connection.', 'No se pudo guardar. Revisa tu conexión.'); return r;
+      }).catch(function () { ocupado = false; guard.textContent = T('Could not save. Check your connection.', 'No se pudo guardar. Revisa tu conexión.'); return null; });
+    }
+    function ponEstado(e) { est.textContent = e === 'completa' ? T('Status: complete', 'Estado: completa') : e === 'parcial' ? T('Status: in progress (saved)', 'Estado: a medias (guardada)') : T('Status: pending', 'Estado: pendiente'); est.className = 'fi-estado ' + e; }
+    if (!id || !tk) { quien.textContent = T('We could not find your registration. Open the private link from your confirmation email.', 'No encontramos tu inscripción. Abre el enlace privado del correo de confirmación.'); return; }
+    post({ accion: 'ficha_leer', id: id, token: tk }).then(function (r) {
+      if (!r || !r.ok) { quien.textContent = r && r.error === 'sin_pago' ? T('The player form opens after the first payment.', 'La ficha del jugador se habilita después del primer pago.') : T('We could not load the form. Please try again in a minute.', 'No pudimos cargar la ficha. Intenta de nuevo en un minuto.'); return; }
+      fin = r.fin_camp; quien.textContent = (r.jugador || '') + (r.semana_inicio ? ' · ' + fecha(r.semana_inicio) + ' – ' + fecha(r.fin_camp, true) : '');
+      var dd = r.datos || {};
+      F.querySelectorAll('input[name],select[name],textarea[name]').forEach(function (e) { var v = dd[e.name]; if (v == null) return; if (e.type === 'checkbox') e.checked = v === true; else e.value = v; });
+      ponEstado(r.estado); F.hidden = false; aviso();
+      if (r.estado === 'completa') { F.hidden = true; hecho.hidden = false; }
+    }).catch(function () { quien.textContent = T('We could not load the form. Please try again in a minute.', 'No pudimos cargar la ficha. Intenta de nuevo en un minuto.'); });
+    F.addEventListener('input', function (e) { marca(e.target, false); clearTimeout(tm); tm = setTimeout(function () { guardar(false).then(function (r) { if (r && r.ok) ponEstado(r.estado); }); }, 1500); if (e.target.name === 'pasaporte_vence') aviso(); });
+    F.addEventListener('change', function (e) { if (e.target.name === 'pasaporte_vence') aviso(); });
+    F.querySelector('[data-fi-fin]').addEventListener('click', function () {
+      var malos = []; F.querySelectorAll('[required]').forEach(function (e) { var ok = e.type === 'checkbox' ? e.checked : !!e.value.trim(); marca(e, !ok); if (!ok) malos.push(e); });
+      if (malos.length) { err.textContent = F.dataset.err; malos[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      err.textContent = ''; clearTimeout(tm); var bt = this; bt.disabled = true;
+      guardar(true).then(function (r) {
+        bt.disabled = false;
+        if (r && r.ok) { ponEstado('completa'); F.hidden = true; hecho.hidden = false; window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+        if (r && r.faltan) { r.faltan.forEach(function (k) { var e = F.querySelector('[name=' + k + ']'); if (e) marca(e, true); }); err.textContent = F.dataset.err; }
+      });
+    });
+    var ed = d.querySelector('[data-fi-editar]'); if (ed) ed.addEventListener('click', function () { hecho.hidden = true; F.hidden = false; });
+  })();
+
   // ---------- página de gracias ----------
   var g = d.getElementById('gracias');
   if (g) {
@@ -336,6 +382,13 @@
       var cp = caja.querySelector('[data-copiar]'); if (cp) cp.addEventListener('click', function () { var i = caja.querySelector('.sc-link input'); i.select(); try { (navigator.clipboard ? navigator.clipboard.writeText(estable) : Promise.reject()).catch(function () { d.execCommand('copy'); }); } catch (e) {} cp.textContent = T('Copied', 'Copiado'); });
       var bot = caja.querySelector('[data-botones]');
       function boton(txt, m, cls) { var b = d.createElement('button'); b.type = 'button'; b.className = 'btn ' + (cls || ''); b.textContent = txt; b.addEventListener('click', pagarDe(m)); bot.appendChild(b); }
+      if (r.ficha) {   // 01-12: ficha del jugador después del pago
+        var fx = d.createElement('div'); fx.className = 'fi-caja ' + r.ficha;
+        var fu = '../ficha/?id=' + encodeURIComponent(id) + '&token=' + encodeURIComponent(tk);
+        fx.innerHTML = r.ficha === 'completa' ? '<p><b>' + T('Player form complete.', 'Ficha del jugador completa.') + '</b> ' + T('You can update it at any time.', 'Puedes actualizarla cuando quieras.') + '</p><a class="btn lin" href="' + fu + '">' + T('View the form', 'Ver la ficha') + '</a>'
+          : '<p><b>' + T('Next step: the player form.', 'Siguiente paso: la ficha del jugador.') + '</b> ' + T('Health, medical insurance, passport and emergency contact. About 5 minutes; it saves as you go.', 'Salud, seguro médico, pasaporte y contacto de emergencia. Unos 5 minutos; se guarda sola.') + '</p><a class="btn" href="' + fu + '">' + (r.ficha === 'parcial' ? T('Continue the form', 'Seguir con la ficha') : T('Complete the player form', 'Completar la ficha del jugador')) + '</a>';
+        bot.parentNode.insertBefore(fx, bot);
+      }
       if (r.puede_pagar_cuota && r.proxima_cuota) boton(T('Pay installment ', 'Pagar ahora la cuota ') + r.proxima_cuota.n + ' · ' + usd2(r.proxima_cuota.monto), 'cuota');
       if (r.puede_pagar_saldo && r.saldo > 0) boton((r.cuotas && r.cuotas.length ? T('Pay the full balance ', 'Pagar todo el saldo ') : T('Pay balance ', 'Pagar saldo ')) + usd2(r.saldo), 'saldo', r.puede_pagar_cuota ? 'lin' : '');
       if (r.estado_pago === 'sin_pago' && r.total && r.stripe !== false) { boton(T('Pay in full ', 'Pagar todo ') + usd(r.total), 'total'); config().then(function (c) { if (r.total > c.reserva && planCuotas(c, r.total).length) boton(T('Deposit + installments · ', 'Reserva + cuotas · ') + usd(c.reserva) + T(' today', ' hoy'), 'cuotas', 'lin'); }); }
