@@ -120,6 +120,7 @@
       sig.textContent = !ult ? sig.dataset.txt : (esCamp() ? (cfg && cfg.stripe && cfg.abierto !== false && modo() !== 'contacto' ? sig.dataset.pagar : sig.dataset.fin) : sig.dataset.fin);
       err.textContent = ''; marcarEleg(); rangoNac();
       if (act[i] === pasos[3]) pintarPago();
+      if (typeof igualarLuego === 'function') igualarLuego();
     }
     // --- paso 4: duración, inicio, código, modo de pago ---
     function sem() { var c = f.querySelector('input[name=weeks]:checked'); return c ? +c.value : 0; }
@@ -338,6 +339,17 @@
       enviar();
     });
     atras.addEventListener('click', function () { if (i) { i--; ver(); } });
+    // 02-12 (David): en PC la columna de la foto mide lo mismo que el cuadro del formulario cuando este cabe en la pantalla
+    var izq = d.querySelector('.apl-izq'), tIg = null;
+    function igualar() {
+      if (!izq) return; izq.style.height = '';
+      if (window.innerWidth < 901 || window.innerHeight < 701) return;
+      var base = izq.getBoundingClientRect().height, fh = f.getBoundingClientRect().height, cab = top ? top.offsetHeight : 72;
+      if (fh > base + 1 && fh <= window.innerHeight - cab - 32) izq.style.height = Math.round(fh) + 'px';
+    }
+    function igualarLuego() { clearTimeout(tIg); tIg = setTimeout(igualar, 60); }
+    window.addEventListener('resize', igualarLuego);
+    f.addEventListener('click', igualarLuego); f.addEventListener('input', igualarLuego); f.addEventListener('change', igualarLuego);
     // 01-12 (David): "Solo dejar mis datos" — envía sin pago (no exige fechas ni términos); el equipo contacta a la familia
     var bSolo = f.querySelector('[data-solodatos]');
     if (bSolo) bSolo.addEventListener('click', function () {

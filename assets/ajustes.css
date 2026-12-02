@@ -270,7 +270,7 @@ td a.enl{display:inline-flex;align-items:center;min-height:44px}
 @media (max-width:900px){ .apl-izq{display:contents} }
 @media (min-width:901px){
   .apl-sec .apl{grid-template-areas:"izq form"}
-  .apl-izq{position:sticky;top:calc(var(--h) + 16px);height:calc(100vh - var(--h) - 60px);min-height:600px;display:flex;flex-direction:column;gap:clamp(14px,2.4vh,26px)}
+  .apl-izq{position:sticky;top:calc(var(--h) + 16px);height:calc(100vh - var(--h) - 96px);min-height:600px;display:flex;flex-direction:column;gap:clamp(14px,2.4vh,26px)}
   .apl-izq .apl-h{font-size:clamp(44px,4.4vw,76px);line-height:.95}
   .apl-izq .apl-lead{font-size:17px;margin-top:10px}
   .apl-izq .pasos-t{font-size:clamp(22px,1.9vw,28px);margin:0 0 10px}
@@ -297,7 +297,7 @@ td a.enl{display:inline-flex;align-items:center;min-height:44px}
 }
 /* 02-12 (David): columnas parejas — el cuadro del formulario mide lo mismo que la columna izquierda; el contenido arriba y los botones anclados abajo */
 @media (min-width:901px) and (min-height:701px){
-  .apl-sec .apl-form{display:flex;flex-direction:column;min-height:max(600px,calc(100vh - var(--h) - 60px))}
+  .apl-sec .apl-form{display:flex;flex-direction:column;min-height:max(600px,calc(100vh - var(--h) - 96px))}
   .apl-sec .apl-form .pie{margin-top:auto;padding-top:26px}
   .apl-sec .apl-form.fin .hecho{margin:auto 0}
 }
@@ -307,3 +307,9 @@ td a.enl{display:inline-flex;align-items:center;min-height:44px}
 .apl-conf a{color:#fff;text-decoration:underline;text-underline-offset:3px}
 .form.fin .apl-conf{display:none}
 @media (min-width:901px) and (min-height:701px){ .apl-sec .apl-form .apl-conf{margin-top:auto} .apl-sec .apl-form .pie{margin-top:0;padding-top:18px} }
+@media (min-width:901px){
+  .apl-sec .apl .opc{gap:10px}
+  .apl-sec .apl .opc label{padding:11px 16px}
+  .apl-sec .apl-conf{margin-top:16px;padding-top:12px}
+  .apl-sec .apl-form .pie{padding-top:14px}
+}
