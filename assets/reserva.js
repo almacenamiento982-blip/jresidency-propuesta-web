@@ -12,7 +12,8 @@
     inicios: ['2027-06-07', '2027-06-14', '2027-06-21', '2027-06-28', '2027-07-05', '2027-07-12', '2027-07-19', '2027-07-26'].map(function (f) {
       var fin = new Date('2027-08-02T12:00:00Z'), ini = new Date(f + 'T12:00:00Z'); return { fecha: f, max_semanas: Math.max(0, Math.min(4, Math.floor((fin - ini) / 6048e5))) }; }),
     edad_min: 12, edad_max: 19, anio_desde: 2008, anio_hasta: 2015, por_confirmar: false, stripe: false, respaldo: true,
-    cuotas: { fechas: ['2027-01-15', '2027-02-15', '2027-03-15', '2027-04-15', '2027-05-15'], dias_min: 7, aviso_dias: 3 } };
+    cuotas: { fechas: ['2027-01-15', '2027-02-15', '2027-03-15', '2027-04-15', '2027-05-15'], dias_min: 7, desde_mes_siguiente: true, aviso_dias: 3 },
+    hermanos: { pct: 7 } };
 
   function post(datos) {
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) })
@@ -32,7 +33,9 @@
   function hoyISO() { var x = new Date(); return new Date(x.getTime() - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
   function planCuotas(c, tot) {
     var q = c && c.cuotas; if (!q || !q.fechas) return [];
-    var lim = sumaDias(hoyISO(), q.dias_min == null ? 7 : q.dias_min), f = q.fechas.filter(function (x) { return x >= lim; }).sort();
+    var h = hoyISO(), mm = +h.slice(5, 7), yy = +h.slice(0, 4);   // 02-12: desde el mes siguiente a la reserva (igual que el servidor)
+    var lim = q.desde_mes_siguiente ? (mm === 12 ? (yy + 1) + '-01-01' : yy + '-' + String(mm + 1).padStart(2, '0') + '-01') : sumaDias(h, q.dias_min == null ? 7 : q.dias_min);
+    var f = q.fechas.filter(function (x) { return x >= lim; }).sort();
     var saldo = Math.round((tot - Math.min(c.reserva, tot)) * 100) / 100; if (!f.length || saldo <= 0) return [];
     var base = Math.floor(saldo / f.length * 100) / 100;
     return f.map(function (x, k) { return { n: k + 1, fecha: x, monto: k === f.length - 1 ? Math.round((saldo - base * (f.length - 1)) * 100) / 100 : base }; });
