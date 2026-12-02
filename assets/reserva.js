@@ -85,10 +85,12 @@
     var eleg = d.createElement('p'); eleg.className = 'elegido'; pasos[1].insertBefore(eleg, pasos[1].querySelector('legend').nextSibling);
     function prog() { var c = f.querySelector('input[name=program]:checked'); return c ? c.value : ''; }
     function esCamp() { return prog() === 'training_camp'; }
-    function activos() { return pasos.filter(function (p, k) { return k < 3 || esCamp(); }); }
+    var SOLO = f.dataset.solo || '';   // 02-12: sitio solo Summer → el programa viene elegido y el paso 1 no se muestra
+    if (SOLO) { var r0 = f.querySelector('input[name=program][value="' + SOLO + '"]'); if (r0) r0.checked = true; }
+    function activos() { return pasos.filter(function (p, k) { return (k > 0 || !SOLO) && (k < 3 || esCamp()); }); }
     function marcarEleg() {
       var c = f.querySelector('input[name=program]:checked');
-      eleg.innerHTML = c ? '<span>' + f.dataset.prog + ':</span> <b>' + c.parentNode.querySelector('b').textContent + '</b> <button type="button" class="cambiar">' + f.dataset.cambiar + '</button>' : '';
+      eleg.innerHTML = c ? '<span>' + f.dataset.prog + ':</span> <b>' + c.parentNode.querySelector('b').textContent + '</b>' + (SOLO ? '' : ' <button type="button" class="cambiar">' + f.dataset.cambiar + '</button>') : '';
     }
     // 01-12 (David): rango de fechas de nacimiento válido visible desde antes de escribir, y el calendario limitado a ese rango
     function rangoNac() {
@@ -108,7 +110,7 @@
     eleg.addEventListener('click', function (e) { if (e.target.classList.contains('cambiar')) { i = 0; ver(); } });
     var q = new URLSearchParams(location.search), pre = q.get('program');
     if (pre === 'camp') pre = 'training_camp';
-    if (pre) { var r = f.querySelector('input[name=program][value="' + pre + '"]'); if (r) { r.checked = true; i = 1; } }
+    if (pre && !SOLO) { var r = f.querySelector('input[name=program][value="' + pre + '"]'); if (r) { r.checked = true; i = 1; } }
     // 01-12 (David): al volver al paso 1, tocar el programa YA marcado no dispara 'change' → se avanza también con 'click'
     var tAv = null; function avanzarProg() { if (i !== 0) return; clearTimeout(tAv); tAv = setTimeout(function () { if (i === 0 && prog()) { i = 1; ver(); subir(); } }, 260); }
     f.querySelectorAll('input[name=program]').forEach(function (r) { r.addEventListener('change', avanzarProg); r.addEventListener('click', avanzarProg); });
@@ -357,7 +359,7 @@
     var bSolo = f.querySelector('[data-solodatos]');
     if (bSolo) bSolo.addEventListener('click', function () {
       if (enviando) return;
-      var malos = []; activos().slice(0, 3).forEach(function (p) { malos = malos.concat(valida(p)); });
+      var malos = []; activos().filter(function (p) { return p !== pasos[3]; }).forEach(function (p) { malos = malos.concat(valida(p)); });   // 02-12: con SOLO el paso 1 no existe
       if (malos.length) { err.textContent = f.dataset.err; return; }
       soloDatos = true; err.textContent = ''; enviar();
     });
