@@ -140,20 +140,70 @@
         return '<option value="' + x.fecha + '">' + fecha(x.fecha) + ' – ' + fecha(sumaDias(x.fecha, 7 * n), true) + '</option>'; }).join('');
       if (ok.some(function (x) { return x.fecha === prev; })) elIni.value = prev;
     }
+    // ---------- 02-12 (David): hermanos — cada uno es una inscripción propia; desde el segundo, descuento automático (cfg.hermanos.pct) ----------
+    var elHL = f.querySelector('[data-hlista]'), bHA = f.querySelector('[data-hagregar]');
+    function pctH() { return cfg && cfg.hermanos && cfg.hermanos.pct ? +cfg.hermanos.pct : 0; }
+    function hermanos() {
+      return [].map.call(elHL ? elHL.querySelectorAll('.herm') : [], function (b) {
+        var g = function (k) { var e = b.querySelector('[data-hf=' + k + ']'); return e ? (e.type === 'checkbox' ? e.checked : e.value.trim()) : ''; };
+        var mismas = g('mismas'), ns = mismas ? sem() : +g('semanas') || 0, ini = mismas ? elIni.value : g('inicio');
+        return { el: b, nombre: g('nombre'), apellido: g('apellido'), nacimiento: g('nacimiento'), posicion: g('posicion'), semanas: ns, inicio: ini };
+      });
+    }
+    function precioJugador(ns, hermano) {
+      if (!cfg || !ns || !cfg.precios[ns]) return null;
+      var l = cfg.precios[ns], dc = desc.codigo ? Math.min(desc.monto, l) : 0, dh = hermano ? Math.round(l * pctH()) / 100 : 0;
+      return { lista: l, dc: dc, dh: dh, total: Math.max(0, Math.round((l - dc - dh) * 100) / 100) };
+    }
+    function famPlan() {   // totales de la familia: total, reserva (una por jugador) y cuotas sumadas por fecha
+      var js = [{ ns: sem(), h: false }].concat(hermanos().map(function (x) { return { ns: x.semanas, h: true }; })), tot = 0, res = 0, porF = {}, ok = true;
+      js.forEach(function (x) { var p = precioJugador(x.ns, x.h); if (!p) { ok = false; return; } tot += p.total; res += Math.min(cfg.reserva, p.total);
+        planCuotas(cfg, p.total).forEach(function (c) { porF[c.fecha] = Math.round(((porF[c.fecha] || 0) + c.monto) * 100) / 100; }); });
+      var pc = Object.keys(porF).sort().map(function (k, n) { return { n: n + 1, fecha: k, monto: porF[k] }; });
+      return { ok: ok, tot: Math.round(tot * 100) / 100, res: res, pc: pc, n: js.length };
+    }
+    function bloqueH() {
+      var k = elHL.querySelectorAll('.herm').length + 2, nac = f.querySelector('[name=p_dob]'), pos = f.querySelector('[name=p_pos]');
+      var div = d.createElement('div'); div.className = 'herm';
+      div.innerHTML = '<div class="herm-cab"><b>' + T('Player ', 'Jugador ') + k + '</b><button type="button" class="btn-x" data-hquitar>' + T('Remove', 'Quitar') + '</button></div><div class="campos">'
+        + '<label class="cp">' + T('First name', 'Nombre') + '<input type="text" data-hf="nombre" required maxlength="60" autocomplete="off"></label>'
+        + '<label class="cp">' + T('Last name', 'Apellido') + '<input type="text" data-hf="apellido" required maxlength="60" autocomplete="off"></label>'
+        + '<label class="cp">' + T('Date of birth', 'Fecha de nacimiento') + '<input type="date" data-hf="nacimiento" required min="' + (nac ? nac.min : '') + '" max="' + (nac ? nac.max : '') + '"></label>'
+        + '<label class="cp">' + T('Position', 'Posición') + '<select data-hf="posicion" required>' + (pos ? pos.innerHTML : '') + '</select></label>'
+        + '<label class="chk a2"><input type="checkbox" data-hf="mismas" checked><span>' + T('Same weeks and start date as player 1', 'Mismas semanas y fecha de inicio que el jugador 1') + '</span></label>'
+        + '<label class="cp" data-hotras hidden>' + T('Weeks', 'Semanas') + '<select data-hf="semanas">' + [1, 2, 3, 4].filter(function (n) { return cfg.precios[n]; }).map(function (n) { return '<option value="' + n + '">' + n + ' ' + (n === 1 ? T('week', 'semana') : T('weeks', 'semanas')) + '</option>'; }).join('') + '</select></label>'
+        + '<label class="cp" data-hotras hidden>' + T('Start date', 'Fecha de inicio') + '<select data-hf="inicio">' + elIni.innerHTML + '</select></label></div>';
+      elHL.appendChild(div); div.querySelector('[data-hf=posicion]').value = '';
+      div.addEventListener('change', function (e) { if (e.target.dataset.hf === 'mismas') div.querySelectorAll('[data-hotras]').forEach(function (x) { x.hidden = e.target.checked; }); pintarPago(); });
+      div.addEventListener('input', function (e) { var l = e.target.closest('label'); if (l) l.classList.remove('mal'); });
+      div.querySelector('[data-hquitar]').addEventListener('click', function () { div.remove(); elHL.querySelectorAll('.herm-cab b').forEach(function (b, n) { b.textContent = T('Player ', 'Jugador ') + (n + 2); }); pintarPago(); });
+      div.querySelector('[data-hf=nombre]').focus(); pintarPago();
+    }
+    if (bHA) bHA.addEventListener('click', function () { if (elHL.querySelectorAll('.herm').length < 4) bloqueH(); });
+    function validaH() {
+      var malos = [];
+      hermanos().forEach(function (h) { h.el.querySelectorAll('[required]').forEach(function (c) { var ok = !!c.value.trim(); if (ok && c.type === 'date' && c.min && (c.value < c.min || c.value > c.max)) ok = false; c.closest('label').classList.toggle('mal', !ok); if (!ok) malos.push(c); });
+        if (!h.semanas || !h.inicio) { h.el.querySelectorAll('[data-hotras] select').forEach(function (c) { c.closest('label').classList.add('mal'); malos.push(c); }); } });
+      return malos;
+    }
     function pintarPago() {
       if (!cfg) return;
-      var n = sem(), tot = total();
-      var filas = n ? '<div><span>' + n + ' ' + (n === 1 ? T('week', 'semana') : T('weeks', 'semanas')) + (elIni.value ? ' · ' + fecha(elIni.value) : '') + '</span><b>' + usd(cfg.precios[n]) + '</b></div>' : '';
+      var n = sem(), hs = hermanos(), fp = famPlan(), tot = hs.length ? fp.tot : total();
+      var filas = n ? '<div><span>' + (hs.length ? T('Player 1 · ', 'Jugador 1 · ') : '') + n + ' ' + (n === 1 ? T('week', 'semana') : T('weeks', 'semanas')) + (elIni.value ? ' · ' + fecha(elIni.value) : '') + '</span><b>' + usd(cfg.precios[n]) + '</b></div>' : '';
       if (n && desc.monto) filas += '<div class="dsc"><span>' + T('Discount', 'Descuento') + ' (' + desc.codigo + ')</span><b>−' + usd(desc.monto) + '</b></div>';
-      filas += '<div class="tot"><span>Total</span><b>' + (n ? usd(tot) : '—') + '</b></div>';
-      var res = Math.min(cfg.reserva, tot), pc = n ? planCuotas(cfg, tot) : planCuotas(cfg, cfg.precios[1] || 0);
+      hs.forEach(function (h, k) { var p = precioJugador(h.semanas, true); if (!p) return;
+        filas += '<div><span>' + T('Player ', 'Jugador ') + (k + 2) + (h.nombre ? ' (' + h.nombre.replace(/[<>&"]/g, '') + ')' : '') + ' · ' + h.semanas + ' ' + (h.semanas === 1 ? T('week', 'semana') : T('weeks', 'semanas')) + (h.inicio ? ' · ' + fecha(h.inicio) : '') + '</span><b>' + usd(p.lista) + '</b></div>'
+          + (p.dc ? '<div class="dsc"><span>' + T('Discount', 'Descuento') + ' (' + desc.codigo + ')</span><b>−' + usd(p.dc) + '</b></div>' : '')
+          + '<div class="dsc"><span>' + T('Sibling discount (', 'Descuento por hermano (') + pctH() + ' %)</span><b>−' + usd2(p.dh) + '</b></div>'; });
+      filas += '<div class="tot"><span>Total' + (hs.length ? ' · ' + (hs.length + 1) + T(' players', ' jugadores') : '') + '</span><b>' + (n ? usd2(tot) : '—') + '</b></div>';
+      var res = hs.length ? fp.res : Math.min(cfg.reserva, tot), pc = hs.length ? fp.pc : (n ? planCuotas(cfg, tot) : planCuotas(cfg, cfg.precios[1] || 0));
       // 01-12: reserva + cuotas — hoy la reserva; el saldo en cuotas iguales en fechas fijas, cobradas con la tarjeta guardada
       if (n && modo() === 'cuotas' && pc.length) filas += '<div class="hoy"><span>' + T('Pay today', 'Pagas hoy') + '</span><b>' + usd(res) + '</b></div><div class="sal"><span>' + pc.length + ' ' + T(pc.length === 1 ? 'installment' : 'installments', pc.length === 1 ? 'cuota' : 'cuotas') + ' (' + fecha(pc[0].fecha) + (pc.length > 1 ? ' – ' + fecha(pc[pc.length - 1].fecha) : '') + ')</span><b>' + usd2(tot - res) + '</b></div>';
       elRes.innerHTML = filas;
-      elModo.querySelector('[data-m=total]').textContent = n ? usd(tot) : '';
+      elModo.querySelector('[data-m=total]').textContent = n ? usd2(tot) : '';
       elModo.querySelector('[data-m=reserva]').textContent = usd(res || cfg.reserva) + T(' today', ' hoy');
       elModo.querySelector('[data-m=cuotas]').textContent = pc.length ? (n ? pc.length + ' ' + T('monthly installments of ', 'cuotas mensuales de ') + usd2(pc[0].monto) : T('The balance in monthly installments', 'El saldo en cuotas mensuales')) + T(', charged automatically to your card on the 15th (', ', cobradas de forma automática con tu tarjeta el día 15 (') + fecha(pc[0].fecha) + (pc.length > 1 ? ' – ' + fecha(pc[pc.length - 1].fecha) : '') + T('). You can pay early at any time.', '). Puedes adelantar cuando quieras.') : '';
-      var cuoLbl = elModo.querySelector('input[value=cuotas]').closest('label'), hayCuotas = pc.length > 0 && (!n || tot > cfg.reserva);
+      var cuoLbl = elModo.querySelector('input[value=cuotas]').closest('label'), hayCuotas = pc.length > 0 && (!n || tot > res);
       cuoLbl.style.display = hayCuotas ? '' : 'none';
       if (!hayCuotas && modo() === 'cuotas') elModo.querySelector('input[value=total]').checked = true;
       var lst = f.querySelector('[data-cuotas]');
@@ -259,15 +309,24 @@
         try { var ult = JSON.stringify({ id: r.id, token: r.token }); sessionStorage.setItem('jr_ultima', ult); localStorage.setItem('jr_ultima', ult); localStorage.removeItem(BOR); } catch (e) {}
         bor = null;
         px('Lead', { content_name: prog(), value: esCamp() ? r.total : 0, currency: 'USD' }, r.id);
+        var hs = esCamp() ? hermanos() : [], base = datos();
+        var altasH = hs.reduce(function (pr, h) { return pr.then(function (acc) {
+          var x = JSON.parse(JSON.stringify(base)); x.id = undefined; x.token = undefined; x.familia_de = { id: r.id, token: r.token };
+          x.jugador = { nombre: h.nombre, apellido: h.apellido, nacimiento: h.nacimiento, genero: '', posicion: h.posicion, equipo: '' }; x.semana_inicio = h.inicio; x.semanas = h.semanas;
+          x.comentario = (base.comentario ? base.comentario + ' ' : '') + T('[Sibling of ', '[Hermano de ') + r.id + ']';
+          return post(x).then(function (y) { if (!y || !y.ok) throw new Error((y && y.mensaje) || 'hermano'); acc.push(y); return acc; }); }); }, Promise.resolve([]));
+        return altasH.then(function (hsR) {
+        if (hsR.length) px('Lead', { content_name: 'sibling', value: hsR.reduce(function (a, y) { return a + (y.total || 0); }, 0), currency: 'USD' });
         if (!esCamp() || !r.stripe || modo() === 'contacto') { recibido(r); return; }
         var gr = new URL((d.querySelector('link[data-gracias]') || {}).href || (location.pathname + 'gracias/'), location.href);
         gr.searchParams.set('id', r.id); gr.searchParams.set('token', r.token);
         var ok = gr.href + '&cs={CHECKOUT_SESSION_ID}', no = gr.href + '&cancel=1';
-        return post({ accion: 'checkout', id: r.id, token: r.token, modo: modo(), exito_url: ok, cancel_url: no }).then(function (k) {
+        return post({ accion: 'checkout', id: r.id, token: r.token, modo: modo(), familia: hsR.length > 0, exito_url: ok, cancel_url: no }).then(function (k) {
           if (k && k.ok && k.url) { location.href = k.url; return; }
           recibido(r);
         });
-      }).catch(function () { fin(T('Connection problem. Please try again.', 'Problema de conexión. Intenta de nuevo.')); });
+        });
+      }).catch(function (e) { fin(e && e.message && e.message !== 'hermano' && !/fetch/i.test(e.message) ? e.message : T('Connection problem. Please try again.', 'Problema de conexión. Intenta de nuevo.')); });
     }
     sig.addEventListener('click', function () {
       var act = activos(), malos = valida(act[i]);
@@ -275,6 +334,7 @@
       if (act[i] === pasos[2]) guardarBorrador(3);   // paso 3: ya dejó correo o teléfono
       if (i < act.length - 1) { i++; ver(); subir(); return; }
       if (esCamp() && cfg && cfg.abierto === false) { err.textContent = T('Applications are closed at the moment.', 'Las inscripciones están cerradas por ahora.'); return; }
+      var mh = esCamp() ? validaH() : []; if (mh.length) { err.textContent = f.dataset.err; mh[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       enviar();
     });
     atras.addEventListener('click', function () { if (i) { i--; ver(); } });
@@ -291,7 +351,9 @@
     f.querySelectorAll('[data-terminos]').forEach(function (b) { b.addEventListener('click', function (e) { e.preventDefault(); if (dlg && dlg.showModal) dlg.showModal(); }); });
     if (dlg) dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.hasAttribute('data-cerrar')) dlg.close(); });
 
-    config().then(function (c) { cfg = c; armarDuraciones(); armarInicios(); if (elCod.value) validarCodigo(); pintarPago(); ver(); });
+    config().then(function (c) { cfg = c; armarDuraciones(); armarInicios(); if (elCod.value) validarCodigo();
+      var hb = f.querySelector('[data-hermanos]'); if (hb) { hb.hidden = !(c.hermanos && c.hermanos.pct); f.querySelectorAll('[data-hpct]').forEach(function (x) { x.textContent = c.hermanos ? c.hermanos.pct : ''; }); }
+      pintarPago(); ver(); });
     ver();
   }
 
@@ -382,6 +444,12 @@
       var cp = caja.querySelector('[data-copiar]'); if (cp) cp.addEventListener('click', function () { var i = caja.querySelector('.sc-link input'); i.select(); try { (navigator.clipboard ? navigator.clipboard.writeText(estable) : Promise.reject()).catch(function () { d.execCommand('copy'); }); } catch (e) {} cp.textContent = T('Copied', 'Copiado'); });
       var bot = caja.querySelector('[data-botones]');
       function boton(txt, m, cls) { var b = d.createElement('button'); b.type = 'button'; b.className = 'btn ' + (cls || ''); b.textContent = txt; b.addEventListener('click', pagarDe(m)); bot.appendChild(b); }
+      if (r.hermanos && r.hermanos.length) {   // 02-12: hermanos de la misma familia, cada uno con su enlace (ficha y cuotas propias)
+        var hx = d.createElement('div'); hx.className = 'fi-caja';
+        hx.innerHTML = '<p><b>' + T('Siblings in this registration', 'Hermanos en esta inscripción') + '</b></p>' + r.hermanos.map(function (h) { return '<p><a href="?id=' + encodeURIComponent(h.id) + '&token=' + encodeURIComponent(h.token) + '">' + String(h.jugador || h.id).replace(/[<>&"]/g, '') + ' · ' + h.id + '</a> · ' + (h.estado_pago === 'pagado' ? T('paid', 'pagado') : h.estado_pago === 'reserva' ? T('spot reserved', 'cupo reservado') : T('pending payment', 'pago pendiente')) + '</p>'; }).join('')
+          + '<p class="mute" style="font-size:13px">' + T('Each player has their own link with their installments and player form.', 'Cada jugador tiene su propio enlace con sus cuotas y su ficha.') + '</p>';
+        bot.parentNode.insertBefore(hx, bot);
+      }
       if (r.ficha) {   // 01-12: ficha del jugador después del pago
         var fx = d.createElement('div'); fx.className = 'fi-caja ' + r.ficha;
         var fu = '../ficha/?id=' + encodeURIComponent(id) + '&token=' + encodeURIComponent(tk);
