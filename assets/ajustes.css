@@ -313,3 +313,8 @@ td a.enl{display:inline-flex;align-items:center;min-height:44px}
   .apl-sec .apl-conf{margin-top:16px;padding-top:12px}
   .apl-sec .apl-form .pie{padding-top:14px}
 }
+/* 02-12 (David): más aire entre "Cómo funciona" y el primer paso */
+@media (min-width:901px){ .apl-sec .apl-izq .pasos-t{margin-bottom:20px} }
+@media (min-width:901px) and (max-height:860px){ .apl-sec .apl-izq .pasos-t{margin-bottom:14px} }
+@media (max-width:900px){ .apl-sec .pasos-t{margin-bottom:16px} }
+.apl-sec .pasos li b{display:block;margin-bottom:5px}
